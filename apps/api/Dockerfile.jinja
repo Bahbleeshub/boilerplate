@@ -8,6 +8,10 @@ FROM python:3.12-slim AS base
 
 WORKDIR /app
 
+# Logs immediatement visibles dans `docker logs`/Dokploy (sans ca, stdout est
+# bufferise et les logs n'apparaissent qu'en rafales imprevisibles)
+ENV PYTHONUNBUFFERED=1
+
 # curl necessaire pour le healthcheck Docker (python:3.12-slim ne l'inclut pas)
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 
