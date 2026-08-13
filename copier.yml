@@ -69,3 +69,13 @@ active_silo:
 # -----------------------------------------------------------------------
 _skip_if_exists:
   - ".env"
+
+# -----------------------------------------------------------------------
+# Fichiers qui documentent/testent CE template et n'ont rien a faire dans
+# un projet genere (CHANGELOG.md decrit les versions du template lui-meme,
+# test-template.yml lance `copier copy` sur le template - cible non
+# pertinente une fois genere).
+# -----------------------------------------------------------------------
+_exclude:
+  - "CHANGELOG.md"
+  - ".github/workflows/test-template.yml"
