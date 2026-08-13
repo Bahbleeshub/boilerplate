@@ -38,6 +38,17 @@ jobs:
             --data active_silo=${{ matrix.active_silo }} \
             --defaults --trust
 
+      - name: Verify no leftover Jinja delimiters
+        # Doit tourner juste apres la generation, avant tout install de
+        # dependances (uv sync/bun install) - sinon les .venv/node_modules
+        # installes font remonter des faux positifs (ex. l'operateur << en
+        # Python dans asyncpg n'a rien a voir avec Jinja).
+        run: |
+          if grep -rn '<<\|<%' /tmp/generated --include='*' 2>/dev/null | grep -v '.git/'; then
+            echo "Leftover template delimiters found in generated output"
+            exit 1
+          fi
+
       - name: Build api image
         run: docker build --target dev -t test-project-api /tmp/generated/apps/api
 
@@ -54,10 +65,3 @@ jobs:
           uv sync --dev
           uv run ruff check .
           uv run ruff format --check .
-
-      - name: Verify no leftover Jinja delimiters
-        run: |
-          if grep -rn '<<\|<%' /tmp/generated --include='*' 2>/dev/null | grep -v '.git/'; then
-            echo "Leftover template delimiters found in generated output"
-            exit 1
-          fi
