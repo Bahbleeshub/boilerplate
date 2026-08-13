@@ -1,0 +1,53 @@
+# =============================================================================
+# Phase: Deploy
+# Le tableau de bord Dokploy n'est joignable que depuis le tailnet (voir
+# docs/architecture.md du repo infra - middleware tailscale-only sur le
+# router admin) : ce job rejoint le tailnet puis SSHe sur le serveur pour
+# appeler l'API Dokploy localement, jamais d'appel public direct.
+# =============================================================================
+
+name: "Phase: Deploy"
+
+on:
+  workflow_call:
+
+jobs:
+  deploy:
+    name: Deploy ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    environment: production
+    strategy:
+      matrix:
+        include:
+          - service: API
+            app_id_secret: DOKPLOY_API_APP_ID
+          - service: Web
+            app_id_secret: DOKPLOY_WEB_APP_ID
+          - service: Admin
+            app_id_secret: DOKPLOY_ADMIN_APP_ID
+      max-parallel: 1
+    steps:
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_CLIENT_SECRET }}
+          tags: tag:ci
+      - name: Deploy ${{ matrix.service }} via Dokploy
+        uses: appleboy/ssh-action@master
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script: |
+            RESPONSE=$(curl -s -o /dev/null -w "%{http_code}" \
+              -X POST '${{ secrets.DOKPLOY_URL }}/api/application.deploy' \
+              -H 'accept: application/json' \
+              -H 'Content-Type: application/json' \
+              -H 'x-api-key: ${{ secrets.DOKPLOY_AUTH_TOKEN }}' \
+              -d '{"applicationId": "${{ secrets[matrix.app_id_secret] }}"}')
+            if [ "$RESPONSE" != "200" ]; then
+              echo "${{ matrix.service }} deploy failed with HTTP $RESPONSE"
+              exit 1
+            fi
+            echo "${{ matrix.service }} deployed successfully"

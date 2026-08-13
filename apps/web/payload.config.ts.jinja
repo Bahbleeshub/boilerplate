@@ -1,0 +1,48 @@
+// =============================================================================
+// Payload CMS v3 — Configuration headless (admin desactive ici)
+// Le panel d'admin est servi par apps/admin, qui importe cette config via
+// un alias webpack partage (voir apps/admin/next.config.ts)
+// =============================================================================
+
+import { postgresAdapter } from "@payloadcms/db-postgres";
+import { lexicalEditor } from "@payloadcms/richtext-lexical";
+<% if active_silo %>
+import { s3Storage } from "@payloadcms/storage-s3";
+<% endif %>
+import { buildConfig } from "payload";
+import sharp from "sharp";
+import { Media } from "./payload/collections/media";
+import env from "./server/utils/env";
+
+export default buildConfig({
+    admin: { disable: true },
+    editor: lexicalEditor({}),
+    collections: [Media],
+    sharp,
+    db: postgresAdapter({
+        pool: {
+            connectionString: env.PAYLOAD_DATABASE_URL,
+        },
+        schemaName: "payload",
+    }),
+<% if active_silo %>
+    plugins: [
+        s3Storage({
+            collections: {
+                media: true,
+            },
+            bucket: env.MINIO_BUCKET,
+            config: {
+                endpoint: env.MINIO_ENDPOINT,
+                region: "us-east-1",
+                credentials: {
+                    accessKeyId: env.MINIO_ACCESS_KEY,
+                    secretAccessKey: env.MINIO_SECRET_KEY,
+                },
+                forcePathStyle: true,
+            },
+        }),
+    ],
+<% endif %>
+    secret: env.PAYLOAD_SECRET,
+});

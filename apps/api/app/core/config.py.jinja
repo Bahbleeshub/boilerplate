@@ -1,0 +1,49 @@
+from functools import lru_cache
+
+from pydantic import PostgresDsn, computed_field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        extra="ignore",  # ignore vars Docker injectees (PATH, HOSTNAME, etc.)
+        env_ignore_empty=True,
+        case_sensitive=False,
+    )
+
+    # DB — variables individuelles (Docker Compose, service Postgres partage, voir
+    # docs/postgres-provisioning.md du repo infra)
+    POSTGRES_USER: str
+    POSTGRES_PASSWORD: str
+    POSTGRES_SERVER: str
+    POSTGRES_PORT: int = 5432
+    POSTGRES_DB: str
+
+    @computed_field
+    @property
+    def SQLALCHEMY_DATABASE_URI(self) -> PostgresDsn:
+        return PostgresDsn.build(
+            scheme="postgresql+asyncpg",
+            username=self.POSTGRES_USER,
+            password=self.POSTGRES_PASSWORD,
+            host=self.POSTGRES_SERVER,
+            port=self.POSTGRES_PORT,
+            path=self.POSTGRES_DB,
+        )
+<% if active_silo %>
+
+    # Silo (stockage S3-compatible, voir docs/silo-provisioning.md du repo infra)
+    # Note : Silo est un fork drop-in de MinIO et en preserve les variables
+    # d'environnement MINIO_* a l'identique - ce n'est pas un oubli de renommage.
+    MINIO_ENDPOINT: str
+    MINIO_ACCESS_KEY: str
+    MINIO_SECRET_KEY: str
+    MINIO_BUCKET: str
+<% endif %>
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Cached — .env lu une fois au demarrage. Tests: get_settings.cache_clear()."""
+    return Settings()

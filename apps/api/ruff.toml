@@ -1,0 +1,19 @@
+# =============================================================================
+# Ruff configuration — remplace black + flake8 + isort, gere lint et format
+# =============================================================================
+
+target-version = "py312"
+line-length = 100
+
+[lint]
+# E/F = pycodestyle/pyflakes, I = isort, UP = pyupgrade, B = bugbear, SIM = simplify
+select = ["E", "F", "I", "UP", "B", "SIM"]
+# E501 = line-too-long : gere par le formateur, pas par le linter
+ignore = ["E501"]
+
+[lint.isort]
+known-first-party = ["app"]
+
+[format]
+quote-style = "double"
+indent-style = "space"

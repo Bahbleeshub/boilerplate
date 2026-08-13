@@ -1,0 +1,44 @@
+{
+    "name": "<< project_name >>-web",
+    "version": "0.0.1",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "nuxt dev",
+        "postinstall": "nuxt prepare",
+        "build": "nuxt build",
+        "preview": "nuxt preview",
+        "test": "vitest run",
+        "test:ci": "vitest run",
+        "test:e2e": "playwright test",
+        "lint": "eslint .",
+        "lint:fix": "eslint . --fix",
+        "type-check": "nuxt typecheck"
+    },
+    "dependencies": {
+<% if active_silo %>
+        "@aws-sdk/client-s3": "latest",
+<% endif %>
+        "@nuxt/image": "latest",
+        "@nuxt/ui": "latest",
+        "@payloadcms/db-postgres": "latest",
+        "@payloadcms/richtext-lexical": "latest",
+<% if active_silo %>
+        "@payloadcms/storage-s3": "latest",
+<% endif %>
+        "nuxt": "4.1.3",
+        "payload": "latest",
+        "sharp": "latest",
+        "zod": "^4.0.0"
+    },
+    "devDependencies": {
+        "@antfu/eslint-config": "latest",
+        "@nuxt/eslint": "latest",
+        "@nuxt/test-utils": "latest",
+        "@playwright/test": "latest",
+        "eslint": "^9.0.0",
+        "eslint-plugin-format": "^2.0.1",
+        "typescript": "^5.7.0",
+        "vitest": "latest"
+    }
+}

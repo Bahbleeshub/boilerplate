@@ -1,0 +1,57 @@
+# =============================================================================
+# << project_name >> Admin — Dockerfile
+# Panel Payload CMS v3 (Next.js). Multi-stage : base -> dev (hot-reload) ->
+# build -> production.
+# Build context : racine du monorepo genere - le webpack alias @web-payload
+# (next.config.ts) importe des sources depuis apps/web/payload/, hors du
+# dossier apps/admin/ lui-meme.
+# =============================================================================
+
+FROM oven/bun:1 AS base
+WORKDIR /app
+
+# Layer 1 : apps/web installe aussi ses propres dependances ici, meme si
+# seul son dossier payload/ est importe par l'alias @web-payload.
+# Necessaire : les fichiers de apps/web/payload/ importent le paquet
+# "payload" (types CollectionConfig etc.) - TypeScript resout les
+# node_modules en remontant depuis le dossier du fichier importe, pas
+# depuis apps/admin/. Sans cet install, le type-check du build echoue avec
+# "Cannot find module 'payload'" sur ces fichiers partages.
+COPY apps/web/package.json ./apps/web/
+COPY apps/web/bun.lock* ./apps/web/
+WORKDIR /app/apps/web
+RUN bun install --frozen-lockfile
+COPY apps/web/payload/ ./payload/
+
+# Layer 2 : dependances de apps/admin (lockfile + manifest d'abord, cache Docker)
+WORKDIR /app
+COPY apps/admin/package.json ./apps/admin/
+COPY apps/admin/bun.lock* ./apps/admin/
+
+WORKDIR /app/apps/admin
+RUN bun install --frozen-lockfile
+
+# Layer 3 : code source
+COPY apps/admin/ ./
+
+# --- Stage dev : utilise par docker-compose.yml en developpement -----------
+FROM base AS dev
+EXPOSE 3000
+CMD ["bun", "--bun", "next", "dev", "--webpack", "--port", "3000"]
+
+# --- Stage build : compile la version de production ------------------------
+FROM base AS build
+RUN bun --bun run build
+
+# --- Stage production : garde node_modules + build, lance next start -------
+FROM oven/bun:1 AS production
+WORKDIR /app/apps/admin
+
+COPY --from=build /app/apps/web/payload/ /app/apps/web/payload/
+COPY --from=build /app/apps/admin/node_modules ./node_modules
+COPY --from=build /app/apps/admin/.next ./.next
+COPY --from=build /app/apps/admin/package.json ./package.json
+
+EXPOSE 3000
+
+CMD ["bun", "--bun", "run", "start"]

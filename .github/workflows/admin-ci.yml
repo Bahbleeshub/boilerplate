@@ -1,0 +1,39 @@
+# =============================================================================
+# Admin CI — pas d'outillage lint/test dedie (aucun n'existe encore pour ce
+# panel), mais un `next build` reel sur chaque PR reste une verification
+# legitime : il fait echouer la PR si le code ne compile pas.
+# =============================================================================
+
+name: Admin CI
+
+on:
+  pull_request:
+    paths:
+      - "apps/admin/**"
+      - "apps/web/payload/**"
+      - ".github/workflows/admin-ci.yml"
+
+concurrency:
+  group: admin-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Next.js Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Cache bun dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-admin-${{ hashFiles('apps/admin/bun.lock') }}
+          restore-keys: bun-admin-
+      - run: bun install --frozen-lockfile
+        working-directory: apps/admin
+      - run: bun run build
+        working-directory: apps/admin
+        env:
+          PAYLOAD_DATABASE_URL: "postgresql://test:test@localhost:5432/test"
+          PAYLOAD_SECRET: "ci-build-secret-min-32-characters-long"

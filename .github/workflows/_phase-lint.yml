@@ -1,0 +1,38 @@
+name: "Phase: Lint"
+
+on:
+  workflow_call:
+
+jobs:
+  backend-lint:
+    name: API — Ruff Lint & Format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+        with:
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+      - run: uv sync --dev
+        working-directory: apps/api
+      - run: uv run ruff check .
+        working-directory: apps/api
+      - run: uv run ruff format --check .
+        working-directory: apps/api
+
+  frontend-lint:
+    name: Web — ESLint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Cache bun dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-web-${{ hashFiles('apps/web/bun.lock') }}
+          restore-keys: bun-web-
+      - run: bun install --frozen-lockfile
+        working-directory: apps/web
+      - run: bun run lint
+        working-directory: apps/web

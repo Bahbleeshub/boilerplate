@@ -1,0 +1,21 @@
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+
+from app.core.config import get_settings
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Valide toutes les env vars au demarrage - plante immediatement si une variable manque
+    get_settings()
+    yield
+
+
+app = FastAPI(title="<< project_name >> API", version="0.1.0", lifespan=lifespan)
+
+
+@app.get("/health")
+async def health():
+    """Endpoint de healthcheck Docker. Retourne {"status": "ok"} si l'app tourne."""
+    return {"status": "ok"}

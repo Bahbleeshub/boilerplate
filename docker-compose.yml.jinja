@@ -1,0 +1,126 @@
+# =============================================================================
+# << project_name >> — Docker Compose (fichier unique)
+# Dev : docker compose up -> postgres<% if active_silo %> + minio<% endif %> + api (web/admin tournent en local via `bun run dev`)
+# Prod locale (verification build) : docker compose --profile prod up -> + web + admin
+# =============================================================================
+
+services:
+  postgres:
+    image: postgres:17
+    container_name: << project_name >>_postgres
+    env_file: .env
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - << project_name >>_postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks: [ << project_name >> ]
+<% if active_silo %>
+
+  # Stand-in local pour Silo (fork drop-in de MinIO, voir docs/silo-provisioning.md
+  # du repo infra). En prod, ces vars pointent vers le vrai service Silo partage
+  # - aucun changement de code ni de client S3 necessaire.
+  minio:
+    image: minio/minio:latest
+    container_name: << project_name >>_minio
+    env_file: .env
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY}
+    command: server /data --console-address ":9001"
+    volumes:
+      - << project_name >>_minio_data:/data
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 15s
+      timeout: 10s
+      retries: 3
+      start_period: 5s
+    networks: [ << project_name >> ]
+<% endif %>
+
+  api:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+      target: dev
+    container_name: << project_name >>_api
+    env_file: .env
+    ports:
+      - "8000:8000"
+    develop:
+      watch:
+        - action: sync
+          path: ./apps/api
+          target: /app
+          ignore: [.venv/, __pycache__/, .pytest_cache/, .ruff_cache/, "*.pyc"]
+        - action: rebuild
+          path: ./apps/api/pyproject.toml
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    depends_on:
+      postgres:
+        condition: service_healthy
+<% if active_silo %>
+      minio:
+        condition: service_healthy
+<% endif %>
+    networks: [ << project_name >> ]
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      target: production
+    container_name: << project_name >>_web
+    env_file: .env
+    ports:
+      - "3000:3000"
+    profiles: ["prod"]
+    depends_on:
+      api:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    networks: [ << project_name >> ]
+
+  admin:
+    build:
+      context: .
+      dockerfile: apps/admin/Dockerfile
+      target: production
+    container_name: << project_name >>_admin
+    env_file: .env
+    ports:
+      - "3002:3000"
+    profiles: ["prod"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [ << project_name >> ]
+
+volumes:
+  << project_name >>_postgres_data:
+<% if active_silo %>
+  << project_name >>_minio_data:
+<% endif %>
+
+networks:
+  << project_name >>:
+    driver: bridge

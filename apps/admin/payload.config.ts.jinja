@@ -1,0 +1,46 @@
+// =============================================================================
+// Payload CMS v3 — Configuration admin (panel active)
+// Utilise process.env directement (contexte Next.js, pas Nuxt)
+// Collections importees depuis apps/web/payload/collections/ via l'alias
+// webpack @web-payload (voir next.config.ts) - meme source que apps/web,
+// jamais dupliquees.
+// =============================================================================
+
+import { buildConfig } from "payload";
+import { postgresAdapter } from "@payloadcms/db-postgres";
+import { lexicalEditor } from "@payloadcms/richtext-lexical";
+<% if active_silo %>
+import { s3Storage } from "@payloadcms/storage-s3";
+<% endif %>
+import sharp from "sharp";
+import { Media } from "@web-payload/collections/media";
+
+export default buildConfig({
+    editor: lexicalEditor({}),
+    collections: [Media],
+    sharp,
+    db: postgresAdapter({
+        pool: {
+            connectionString: process.env.PAYLOAD_DATABASE_URL,
+        },
+        schemaName: "payload",
+    }),
+<% if active_silo %>
+    plugins: [
+        s3Storage({
+            collections: { media: true },
+            bucket: process.env.MINIO_BUCKET ?? "silo-<< project_name >>",
+            config: {
+                endpoint: process.env.MINIO_ENDPOINT ?? "http://minio:9000",
+                region: "us-east-1",
+                credentials: {
+                    accessKeyId: process.env.MINIO_ACCESS_KEY!,
+                    secretAccessKey: process.env.MINIO_SECRET_KEY!,
+                },
+                forcePathStyle: true,
+            },
+        }),
+    ],
+<% endif %>
+    secret: process.env.PAYLOAD_SECRET!,
+});

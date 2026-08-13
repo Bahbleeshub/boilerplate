@@ -1,0 +1,88 @@
+# << project_name >>
+
+<< project_description >>
+
+Genere depuis [boilerplate](https://github.com/Bahbleeshub/boilerplate), le template Copier de la plateforme Hetzner/Dokploy.
+Voir le repo infra [`Bahbleeshub/Infra`](https://github.com/Bahbleeshub/Infra) pour les conventions de la plateforme (Postgres, Silo, Traefik, Dokploy).
+
+---
+
+## Architecture
+
+```
+┌─────────────────────────────────────────┐
+│  apps/web/ — Nuxt 4 + Payload CMS       │
+│  (meme container, meme process Node.js) │
+│                                         │
+│  Nuxt 4  (SSR, BFF)                     │
+│       ↕  Local API — zero HTTP          │
+│  Payload CMS  (contenu, admin desactive)│
+└──────────────────┬──────────────────────┘
+                   │ HTTP reseau Docker interne
+┌──────────────────▼──────────────────────┐
+│  apps/api/ — FastAPI                    │
+└──────────────────┬──────────────────────┘
+                   │
+┌──────────────────▼──────────────────────┐
+│  apps/admin/ — Next.js                  │
+│  Panel d'administration Payload CMS     │
+│  (memes collections que apps/web,       │
+│   importees via l'alias @web-payload)   │
+└──────────────────┬──────────────────────┘
+                   │
+┌──────────────────▼──────────────────────┐
+│  PostgreSQL — deux schemas              │
+│  schema "payload"  ← Payload CMS        │
+│  schema "public"   ← FastAPI            │
+└─────────────────────────────────────────┘
+<% if active_silo %>       + stockage Silo (S3-compatible, fork drop-in MinIO)<% endif %>
+```
+
+Les trois services (`api`, `web`, `admin`) sont deployes independamment sur Dokploy, chacun avec sa propre image Docker et son propre workflow de deploiement (voir `.github/workflows/`).
+
+## Demarrage local
+
+```bash
+cp .env.example .env
+# Remplir .env avec des valeurs de dev (voir commentaires dans le fichier)
+
+docker compose up          # postgres<% if active_silo %> + minio<% endif %> + api (hot-reload)
+
+cd apps/web && bun install && bun run dev     # Nuxt en local, port 3000
+cd apps/admin && bun install && bun run dev   # Panel Payload en local, port 3000 (a lancer separement de web)
+```
+
+Verification build de production complete (les trois services conteneurises) :
+
+```bash
+docker compose --profile prod up --build
+```
+
+## Base de donnees et migrations
+
+`apps/api` utilise Alembic (schema `public` uniquement — le schema `payload` est gere par Payload CMS lui-meme, jamais par Alembic).
+
+```bash
+cd apps/api
+uv run alembic revision --autogenerate -m "description"
+uv run alembic upgrade head
+```
+
+## Provisioning infra (hors scope de ce template)
+
+Ce template genere le code applicatif et son CI/CD.
+Il ne provisionne pas l'infrastructure partagee.
+Avant le premier deploiement, obtenir aupres du repo infra :
+
+- Une base PostgreSQL dediee — voir [`docs/postgres-provisioning.md`](https://github.com/Bahbleeshub/Infra/blob/main/docs/postgres-provisioning.md) du repo infra.
+<% if active_silo %>
+- Un bucket Silo `silo-<< project_name >>` avec ses identifiants — voir [`docs/silo-provisioning.md`](https://github.com/Bahbleeshub/Infra/blob/main/docs/silo-provisioning.md) du repo infra.
+<% endif %>
+- Trois services Dokploy (un par app), leurs `applicationId` a renseigner dans les secrets GitHub Actions du projet (voir `.github/workflows/_phase-deploy.yml`).
+
+## CI/CD
+
+Le workflow `.github/workflows/ci-deploy.yml` s'execute sur chaque push vers `main` : lint, tests unitaires, tests d'integration, tests e2e, build+push des images GHCR, puis deploiement Dokploy — dans cet ordre, chaque phase bloquant la suivante en cas d'echec.
+Le deploiement se fait via un tunnel Tailscale + SSH vers le serveur, conforme au modele d'acces Tailnet-only de la plateforme (voir `docs/architecture.md` du repo infra) — jamais d'appel direct et public a l'API Dokploy.
+
+Des workflows separes (`backend-ci.yml`, `frontend-ci.yml`, `admin-ci.yml`) s'executent sur chaque pull request pour un retour rapide, sans attendre le pipeline complet.

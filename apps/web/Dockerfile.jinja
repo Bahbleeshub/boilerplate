@@ -1,0 +1,23 @@
+# =============================================================================
+# << project_name >> Web — Dockerfile
+# Multi-stage : build (deps + compilation) -> production (leger)
+# =============================================================================
+
+FROM oven/bun:1 AS build
+WORKDIR /app
+
+COPY package.json bun.lock* ./
+# --ignore-scripts : evite la compilation de modules natifs
+RUN bun install --frozen-lockfile --ignore-scripts
+
+COPY . .
+RUN bun --bun run build
+
+FROM oven/bun:1 AS production
+WORKDIR /app
+
+COPY --from=build /app/.output /app
+
+EXPOSE 3000/tcp
+
+ENTRYPOINT ["bun", "--bun", "run", "/app/server/index.mjs"]

@@ -1,0 +1,45 @@
+name: CI & Deploy
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  lint:
+    name: "Phase 1: Lint"
+    uses: ./.github/workflows/_phase-lint.yml
+
+  unit-tests:
+    name: "Phase 2: Unit Tests"
+    needs: lint
+    uses: ./.github/workflows/_phase-unit-tests.yml
+
+  integration:
+    name: "Phase 3: Integration Tests"
+    needs: unit-tests
+    uses: ./.github/workflows/_phase-integration.yml
+
+  e2e:
+    name: "Phase 4: E2E Tests"
+    needs: integration
+    uses: ./.github/workflows/_phase-e2e.yml
+
+  build:
+    name: "Phase 5: Docker Build"
+    needs: e2e
+    uses: ./.github/workflows/_phase-build.yml
+    secrets: inherit
+
+  deploy:
+    name: "Phase 6: Deploy"
+    needs: build
+    uses: ./.github/workflows/_phase-deploy.yml
+    secrets: inherit

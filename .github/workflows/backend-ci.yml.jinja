@@ -1,0 +1,113 @@
+name: Backend CI
+
+on:
+  pull_request:
+    paths:
+      - "apps/api/**"
+      - ".github/workflows/backend-ci.yml"
+
+concurrency:
+  group: backend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  WORKING_DIR: apps/api
+
+jobs:
+  lint:
+    name: Ruff Lint & Format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+        with:
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+      - run: uv sync --dev
+        working-directory: ${{ env.WORKING_DIR }}
+      - run: uv run ruff check .
+        working-directory: ${{ env.WORKING_DIR }}
+      - run: uv run ruff format --check .
+        working-directory: ${{ env.WORKING_DIR }}
+
+  unit-tests:
+    name: Unit Tests
+    runs-on: ubuntu-latest
+    needs: lint
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+        with:
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+      - run: uv sync --dev
+        working-directory: ${{ env.WORKING_DIR }}
+      - name: Run unit tests
+        run: uv run pytest tests/unit/ -q --tb=short
+        working-directory: ${{ env.WORKING_DIR }}
+        env:
+          POSTGRES_SERVER: localhost
+          POSTGRES_PORT: "5432"
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: test_<< project_name | replace("-", "_") >>
+<% if active_silo %>
+          MINIO_ENDPOINT: http://localhost:9000
+          MINIO_ACCESS_KEY: test
+          MINIO_SECRET_KEY: testtest
+          MINIO_BUCKET: test-bucket
+<% endif %>
+
+  integration-tests:
+    name: Integration Tests
+    runs-on: ubuntu-latest
+    needs: unit-tests
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: test_<< project_name | replace("-", "_") >>
+          POSTGRES_USER: test
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports: ["5432:5432"]
+<% if active_silo %>
+      minio:
+        image: minio/minio:latest
+        env:
+          MINIO_ROOT_USER: test
+          MINIO_ROOT_PASSWORD: testtest
+        options: >-
+          --health-cmd "curl -f http://localhost:9000/minio/health/live"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports: ["9000:9000"]
+<% endif %>
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+        with:
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+      - run: uv sync --dev
+        working-directory: ${{ env.WORKING_DIR }}
+      - name: Run integration tests
+        run: uv run pytest tests/integration/ --cov=app --cov-report=term-missing
+        working-directory: ${{ env.WORKING_DIR }}
+        env:
+          POSTGRES_SERVER: localhost
+          POSTGRES_PORT: "5432"
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: test_<< project_name | replace("-", "_") >>
+<% if active_silo %>
+          MINIO_ENDPOINT: http://localhost:9000
+          MINIO_ACCESS_KEY: test
+          MINIO_SECRET_KEY: testtest
+          MINIO_BUCKET: test-bucket
+<% endif %>

@@ -1,0 +1,29 @@
+{
+    "name": "<< project_name >>-admin",
+    "version": "0.0.1",
+    "private": true,
+    "scripts": {
+        "dev": "next dev --webpack --port 3000",
+        "build": "next build --webpack",
+        "start": "next start --port 3000"
+    },
+    "dependencies": {
+        "@payloadcms/db-postgres": "latest",
+        "@payloadcms/next": "latest",
+        "@payloadcms/richtext-lexical": "latest",
+<% if active_silo %>
+        "@payloadcms/storage-s3": "latest",
+<% endif %>
+        "next": "latest",
+        "payload": "latest",
+        "react": "latest",
+        "react-dom": "latest",
+        "sharp": "latest"
+    },
+    "devDependencies": {
+        "@types/node": "latest",
+        "@types/react": "latest",
+        "@types/react-dom": "latest",
+        "typescript": "latest"
+    }
+}

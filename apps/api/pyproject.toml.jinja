@@ -1,0 +1,42 @@
+# =============================================================================
+# << project_name >> API — pyproject.toml (uv)
+# Genere par boilerplate (Copier) - genere depuis un squelette FastAPI generique
+# =============================================================================
+
+[project]
+name = "<< project_name >>-api"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+  # Framework API REST (inclus uvicorn + pydantic)
+  "fastapi[standard]==0.118.*",
+  "uvicorn[standard]",
+  # ORM async (Pydantic v2 + SQLAlchemy sous le capot)
+  "sqlmodel",
+  # Driver PostgreSQL async
+  "asyncpg",
+  # Migrations de schema
+  "alembic",
+  # Typage + validation settings depuis .env
+  "pydantic-settings",
+  # Client HTTP async (tests, appels sortants)
+  "httpx",
+<% if active_silo %>
+  # Client S3-compatible (bucket Silo - fork drop-in de MinIO, voir
+  # docs/silo-provisioning.md du repo infra)
+  "boto3",
+<% endif %>
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=8",
+  "pytest-asyncio>=0.24",  # Support asyncio dans les tests
+  "httpx",                  # TestClient async pour FastAPI
+  "ruff",                   # Linter + formateur Python
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+addopts = "--tb=short"

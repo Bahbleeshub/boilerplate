@@ -1,0 +1,29 @@
+# Env
+.env
+.env.local
+
+# Node / bun
+node_modules/
+.nuxt/
+.output/
+.next/
+bun.lock.bak
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.uv-cache/
+
+# Copier
+.copier-answers.yml.bak
+
+# OS
+.DS_Store
+
+# Test artifacts
+playwright-report/
+test-results/
+coverage/

@@ -1,0 +1,71 @@
+# =============================================================================
+# boilerplate — configuration Copier
+# Template de projet pour la plateforme Hetzner/Dokploy (voir repo infra
+# Bahbleeshub/Infra). Genere un squelette api (FastAPI) + web (Nuxt 4 +
+# Payload CMS) + admin (panel Payload, Next.js), pret a etre deploye en tant
+# que 3 services Dokploy distincts.
+# =============================================================================
+
+_min_copier_version: "9.0.0"
+# Delimiteurs Jinja non-standard : evite toute collision avec la syntaxe
+# GitHub Actions `${{ ... }}` (tres presente dans .github/workflows/ genere
+# par ce template) ET avec les crochets de routing Next.js (`[slug]`,
+# `[[...segments]]` dans apps/admin/app/) — Copier templatise aussi les noms
+# de fichiers/dossiers, pas seulement leur contenu, donc `[[ ]]` entrait en
+# collision directe avec ces derniers.
+_envops:
+  autoescape: false
+  block_start_string: "<%"
+  block_end_string: "%>"
+  comment_start_string: "<#"
+  comment_end_string: "#>"
+  variable_start_string: "<<"
+  variable_end_string: ">>"
+  trim_blocks: true
+  lstrip_blocks: true
+  keep_trailing_newline: true
+
+# -----------------------------------------------------------------------
+# project_name : slug kebab-case, utilise comme nom de base de donnees
+# Postgres et nom de bucket Silo (silo-<project_name>), coherent avec
+# docs/postgres-provisioning.md / docs/silo-provisioning.md du repo infra.
+# -----------------------------------------------------------------------
+project_name:
+  type: str
+  help: >-
+    Nom du projet (slug kebab-case). Utilise pour le nom de la base
+    Postgres, le nom du bucket Silo (silo-<project_name>), les noms
+    d'images Docker et les containers.
+  validator: >-
+    <% if not (project_name | regex_search('^[a-z][a-z0-9-]*[a-z0-9]$')) %>
+    Doit etre en kebab-case : lettres minuscules, chiffres, tirets -
+    commence par une lettre, ne finit pas par un tiret (ex. mon-projet).
+    <% endif %>
+
+project_description:
+  type: str
+  help: Description courte du projet (une phrase, utilisee dans le README genere).
+  default: "Nouveau projet sur la plateforme Hetzner/Dokploy."
+
+# -----------------------------------------------------------------------
+# PostgreSQL n'est pas une question : Payload CMS (apps/web) et FastAPI
+# (apps/api) en dependent tous les deux en dur, il n'y a donc pas de
+# valeur "false" plausible pour ce template precis (voir
+# docs/postgres-provisioning.md du repo infra - service toujours
+# provisionne). active_silo reste une vraie decision : Payload sait
+# stocker les fichiers sur disque local sans S3.
+# -----------------------------------------------------------------------
+active_silo:
+  type: bool
+  help: >-
+    Le projet a-t-il besoin d'un bucket S3-compatible Silo pour le
+    stockage de fichiers/images (voir docs/silo-provisioning.md du repo
+    infra) ?
+  default: true
+
+# -----------------------------------------------------------------------
+# Fichiers destines a etre personnalises apres generation : jamais
+# ecrases par `copier update` s'ils existent deja dans le projet genere.
+# -----------------------------------------------------------------------
+_skip_if_exists:
+  - ".env"
