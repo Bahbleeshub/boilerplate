@@ -1,0 +1,63 @@
+# =============================================================================
+# CI du template lui-meme (pas des projets generes) : genere un projet via
+# `copier copy` avec des reponses de test, puis build reellement les trois
+# images Docker (api, web, admin) - pas seulement que le rendu Jinja
+# s'execute sans erreur. Matrice sur active_silo pour couvrir les deux
+# branches conditionnelles du template.
+# =============================================================================
+
+name: Test Template
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  generate-and-build:
+    name: Generate (active_silo=${{ matrix.active_silo }}) & Build
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        active_silo: [true, false]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Copier
+        run: pip install copier
+
+      - name: Generate test project
+        run: |
+          copier copy . /tmp/generated \
+            --data project_name=test-project \
+            --data project_description="Projet de test genere par la CI du template" \
+            --data active_silo=${{ matrix.active_silo }} \
+            --defaults --trust
+
+      - name: Build api image
+        run: docker build --target dev -t test-project-api /tmp/generated/apps/api
+
+      - name: Build web image
+        run: docker build --target production -f /tmp/generated/apps/web/Dockerfile -t test-project-web /tmp/generated/apps/web
+
+      - name: Build admin image
+        run: docker build --target production -f /tmp/generated/apps/admin/Dockerfile -t test-project-admin /tmp/generated
+
+      - name: Ruff check (api)
+        run: |
+          cd /tmp/generated/apps/api
+          pip install uv
+          uv sync --dev
+          uv run ruff check .
+          uv run ruff format --check .
+
+      - name: Verify no leftover Jinja delimiters
+        run: |
+          if grep -rn '<<\|<%' /tmp/generated --include='*' 2>/dev/null | grep -v '.git/'; then
+            echo "Leftover template delimiters found in generated output"
+            exit 1
+          fi
