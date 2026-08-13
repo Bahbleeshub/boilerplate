@@ -46,7 +46,7 @@ Les trois services (`api`, `web`, `admin`) sont deployes independamment sur Dokp
 cp .env.example .env
 # Remplir .env avec des valeurs de dev (voir commentaires dans le fichier)
 
-docker compose up          # postgres<% if active_silo %> + minio<% endif %> + api (hot-reload)
+docker compose up          # postgres<% if active_silo %> + silo<% endif %> + api (hot-reload)
 
 cd apps/web && bun install && bun run dev     # Nuxt en local, port 3000
 cd apps/admin && bun install && bun run dev   # Panel Payload en local, port 3000 (a lancer separement de web)

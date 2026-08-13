@@ -1,6 +1,6 @@
 # =============================================================================
 # << project_name >> — Docker Compose (fichier unique)
-# Dev : docker compose up -> postgres<% if active_silo %> + minio<% endif %> + api (web/admin tournent en local via `bun run dev`)
+# Dev : docker compose up -> postgres<% if active_silo %> + silo<% endif %> + api (web/admin tournent en local via `bun run dev`)
 # Prod locale (verification build) : docker compose --profile prod up -> + web + admin
 # =============================================================================
 
@@ -26,24 +26,25 @@ services:
     networks: [ << project_name >> ]
 <% if active_silo %>
 
-  # Stand-in local pour Silo (fork drop-in de MinIO, voir docs/silo-provisioning.md
-  # du repo infra). En prod, ces vars pointent vers le vrai service Silo partage
-  # - aucun changement de code ni de client S3 necessaire.
-  minio:
-    image: minio/minio:latest
-    container_name: << project_name >>_minio
+  # Silo en local (voir docs/silo-provisioning.md du repo infra - fork
+  # drop-in de MinIO, memes variables d'environnement MINIO_*). En prod,
+  # ces vars pointent vers le vrai service Silo partage - aucun changement
+  # de code ni de client S3 necessaire.
+  silo:
+    image: pgsty/silo:latest
+    container_name: << project_name >>_silo
     env_file: .env
     environment:
       MINIO_ROOT_USER: ${MINIO_ACCESS_KEY}
       MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY}
     command: server /data --console-address ":9001"
     volumes:
-      - << project_name >>_minio_data:/data
+      - << project_name >>_silo_data:/data
     ports:
       - "9000:9000"
       - "9001:9001"
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      test: ["CMD", "silo", "healthcheck", "ready"]
       interval: 15s
       timeout: 10s
       retries: 3
@@ -78,7 +79,7 @@ services:
       postgres:
         condition: service_healthy
 <% if active_silo %>
-      minio:
+      silo:
         condition: service_healthy
 <% endif %>
     networks: [ << project_name >> ]
@@ -118,7 +119,7 @@ services:
 volumes:
   << project_name >>_postgres_data:
 <% if active_silo %>
-  << project_name >>_minio_data:
+  << project_name >>_silo_data:
 <% endif %>
 
 networks:

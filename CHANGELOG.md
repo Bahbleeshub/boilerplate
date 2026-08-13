@@ -4,6 +4,18 @@ Toutes les modifications notables de ce template sont documentees dans ce fichie
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et ce projet suit [Semantic Versioning](https://semver.org/lang/fr/).
 
+## [0.1.4] - 2026-08-13
+
+### Modifie
+
+- Le stand-in local (docker-compose) et le service de test CI utilisent maintenant l'image `pgsty/silo` (le vrai produit deploye en prod, voir `docs/silo-provisioning.md` du repo infra) plutot que `minio/minio` - service renomme `silo`, healthcheck natif `silo healthcheck ready`. Les variables d'environnement restent au format `MINIO_*` (Silo les preserve a l'identique), seul le nom du service/hote Docker interne change (`minio` -> `silo`).
+
+## [0.1.3] - 2026-08-13
+
+### Corrige
+
+- `ci-deploy.yml`, `frontend-ci.yml`, `admin-ci.yml`, `_phase-lint.yml` n'avaient pas le suffixe `.jinja` - GitHub Actions les executait comme workflows actifs de ce repo template lui-meme (et ils echouaient, `apps/api` etc. y sont des sources `.jinja` non rendues, pas un vrai projet).
+
 ## [0.1.2] - 2026-08-13
 
 ### Corrige
