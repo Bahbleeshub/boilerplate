@@ -71,11 +71,21 @@ _skip_if_exists:
   - ".env"
 
 # -----------------------------------------------------------------------
-# Fichiers qui documentent/testent CE template et n'ont rien a faire dans
-# un projet genere (CHANGELOG.md decrit les versions du template lui-meme,
+# Definir `_exclude` REMPLACE entierement la liste par defaut de Copier
+# (copier.yaml/copier.yml/~*/*.py[co]/__pycache__/.git/.DS_Store/.svn) -
+# elle est donc reprise ici en entier, en plus des exclusions propres a ce
+# template (CHANGELOG.md decrit les versions du template lui-meme,
 # test-template.yml lance `copier copy` sur le template - cible non
 # pertinente une fois genere).
 # -----------------------------------------------------------------------
 _exclude:
+  - "copier.yaml"
+  - "copier.yml"
+  - "~*"
+  - "*.py[co]"
+  - "__pycache__"
+  - ".git"
+  - ".DS_Store"
+  - ".svn"
   - "CHANGELOG.md"
   - ".github/workflows/test-template.yml"

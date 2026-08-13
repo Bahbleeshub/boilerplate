@@ -4,6 +4,18 @@ Toutes les modifications notables de ce template sont documentees dans ce fichie
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et ce projet suit [Semantic Versioning](https://semver.org/lang/fr/).
 
+## [0.1.2] - 2026-08-13
+
+### Corrige
+
+- `_exclude` remplace entierement la liste d'exclusion par defaut de Copier (pas une extension) - `copier.yml`/`copier.yaml`/`.git`/`.DS_Store`/etc. avaient cesse d'etre exclus depuis l'ajout de `CHANGELOG.md`/`test-template.yml` en 0.1.1. Repere via un `copier update` reel contre `gh:Bahbleeshub/boilerplate`, ou un fichier `.git` (marqueur de worktree Copier) et `copier.yml` se retrouvaient copies dans le projet genere.
+
+## [0.1.1] - 2026-08-13
+
+### Corrige
+
+- `apps/api` : `ENV PYTHONUNBUFFERED=1` dans le Dockerfile pour des logs visibles immediatement dans `docker logs`/Dokploy.
+
 ## [0.1.0] - 2026-08-13
 
 ### Ajoute
