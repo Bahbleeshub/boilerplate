@@ -10,6 +10,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et ce p
 
 - `_exclude` remplace entierement la liste d'exclusion par defaut de Copier (pas une extension) - `copier.yml`/`copier.yaml`/`.git`/`.DS_Store`/etc. avaient cesse d'etre exclus depuis l'ajout de `CHANGELOG.md`/`test-template.yml` en 0.1.1. Repere via un `copier update` reel contre `gh:Bahbleeshub/boilerplate`, ou un fichier `.git` (marqueur de worktree Copier) et `copier.yml` se retrouvaient copies dans le projet genere.
 
+**Migration** : un projet genere entre la 0.1.0 et la 0.1.1 aura un `copier.yml` (et potentiellement un fichier `.git`) laisses par cette regression - `copier update` ne supprime pas retroactivement un fichier qui n'aurait jamais du exister. Supprimer `copier.yml` a la main une fois apres la mise a jour vers la 0.1.2 (`rm copier.yml` puis commit) ; les projets generes a partir de la 0.1.2 ne sont pas concernes.
+
 ## [0.1.1] - 2026-08-13
 
 ### Corrige
