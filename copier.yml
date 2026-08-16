@@ -1,9 +1,8 @@
 # =============================================================================
 # boilerplate — configuration Copier
 # Template de projet pour la plateforme Hetzner/Dokploy (voir repo infra
-# Bahbleeshub/Infra). Genere un squelette api (FastAPI) + web (Nuxt 4 +
-# Payload CMS) + admin (panel Payload, Next.js), pret a etre deploye en tant
-# que 3 services Dokploy distincts.
+# Bahbleeshub/Infra). Genere un squelette au choix : api (FastAPI), web
+# (Nuxt 4), admin (panel Payload, Next.js), chacun activable independamment.
 # =============================================================================
 
 _min_copier_version: "9.0.0"
@@ -48,12 +47,100 @@ project_description:
   default: "Nouveau projet sur la plateforme Hetzner/Dokploy."
 
 # -----------------------------------------------------------------------
-# PostgreSQL n'est pas une question : Payload CMS (apps/web) et FastAPI
-# (apps/api) en dependent tous les deux en dur, il n'y a donc pas de
-# valeur "false" plausible pour ce template precis (voir
-# docs/postgres-provisioning.md du repo infra - service toujours
-# provisionne). active_silo reste une vraie decision : Payload sait
-# stocker les fichiers sur disque local sans S3.
+# Hierarchie des toggles modulaires. Chaque toggle gouverne la generation
+# de fichiers entiers (via _exclude plus bas) — jamais de variables par
+# fichier. Imbrications :
+#   - active_cms / active_auth n'existent que si active_frontend (ils
+#     vivent dans apps/web).
+#   - active_auth_google n'existe que si active_auth.
+#   - active_mail / active_shipping / active_payment n'existent que si
+#     active_backend (ils vivent dans apps/api).
+# Postgres n'a PAS de question propre : il est genere des que l'un des
+# consommateurs (FastAPI, Payload, BetterAuth) est actif — aucune valeur
+# "false" n'est plausible pour ce template (voir "Decisions validees" du
+# plan d'implementation, decision 1).
+# -----------------------------------------------------------------------
+
+active_frontend:
+  type: bool
+  help: >-
+    Le projet a-t-il besoin d'un frontend Nuxt 4 (apps/web) ?
+    Au moins l'un des deux toggles frontend/backend doit rester actif,
+    sinon le projet genere serait vide.
+  default: true
+
+active_cms:
+  type: bool
+  when: active_frontend
+  help: >-
+    Le frontend embarque-t-il le CMS Payload (apps/web + apps/admin) ?
+    Le panel d'administration (apps/admin) est genere par ce toggle :
+    il importe les collections de apps/web, pas de question separee.
+  default: true
+
+active_auth:
+  type: bool
+  when: active_frontend
+  help: >-
+    Le frontend embarque-t-il BetterAuth (email/mot de passe + session
+    HTTP via /api/auth) ? Necessite une base Postgres (schema public).
+  default: true
+
+active_auth_google:
+  type: bool
+  when: active_frontend and active_auth
+  help: >-
+    BetterAuth active-t-il la connexion Google OAuth ? Les credentials
+    Google Cloud (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET) deviennent
+    alors obligatoires dans .env.
+  default: true
+
+active_backend:
+  type: bool
+  help: >-
+    Le projet a-t-il besoin d'un backend FastAPI (apps/api) ?
+    Au moins l'un des deux toggles frontend/backend doit rester actif,
+    sinon le projet genere serait vide.
+  validator: >-
+    <% if not active_backend and not active_frontend %>
+    Impossible : au moins l'un des deux toggles active_frontend ou
+    active_backend doit rester actif, sinon aucun service ne serait
+    genere (projet vide).
+    <% endif %>
+  default: true
+
+active_mail:
+  type: bool
+  when: active_backend
+  help: >-
+    Le backend a-t-il besoin d'envoyer des emails (SMTP2GO) ? Genere
+    uniquement le scaffolding : dependance aiosmtplib, variables
+    d'environnement SMTP2GO_*, client SMTP minimal (dans apps/api).
+  default: true
+
+active_shipping:
+  type: bool
+  when: active_backend
+  help: >-
+    Le backend a-t-il besoin de Shippo (expeditions) ? Genere
+    uniquement le scaffolding : dependance shippo, variables
+    d'environnement SHIPPO_*, client SDK minimal (dans apps/api).
+    Par defaut false : besoin specifiquement marketplace, pas generique.
+  default: false
+
+active_payment:
+  type: bool
+  when: active_backend
+  help: >-
+    Le backend a-t-il besoin de Stripe (paiements) ? Genere uniquement
+    le scaffolding : dependance stripe, variables d'environnement
+    STRIPE_*, client SDK minimal (dans apps/api). Par defaut false :
+    besoin specifiquement marketplace, pas generique.
+  default: false
+
+# -----------------------------------------------------------------------
+# Silo : vraie decision — Payload sait stocker les fichiers sur disque
+# local sans S3 (voir docs/silo-provisioning.md du repo infra).
 # -----------------------------------------------------------------------
 active_silo:
   type: bool
@@ -77,6 +164,10 @@ _skip_if_exists:
 # template (CHANGELOG.md decrit les versions du template lui-meme,
 # test-template.yml lance `copier copy` sur le template - cible non
 # pertinente une fois genere).
+#
+# Les entrees conditionnelles sont des motifs gitignore-style rendus par
+# Jinja avant evaluation (les toggles actifs produisent un motif vide,
+# inoffensif). Un repertoire exclu est entierement prune par Copier.
 # -----------------------------------------------------------------------
 _exclude:
   - "copier.yaml"
@@ -89,3 +180,20 @@ _exclude:
   - ".svn"
   - "CHANGELOG.md"
   - ".github/workflows/test-template.yml"
+  # Apps entieres. Note : une question cachee par `when:` garde sa valeur par
+  # defaut dans les reponses (ex. active_cms=true quand active_frontend=false),
+  # les conditions verifient donc TOUJOURS aussi le toggle parent physique.
+  - "<% if not active_backend %>apps/api<% endif %>"
+  - "<% if not active_frontend %>apps/web<% endif %>"
+  - "<% if not active_cms or not active_frontend %>apps/admin<% endif %>"
+  # Dans apps/web : Payload quand le CMS est desactive
+  - "<% if not active_cms %>apps/web/payload.config.ts<% endif %>"
+  - "<% if not active_cms %>apps/web/payload<% endif %>"
+  # Dans apps/web : BetterAuth quand l'auth est desactivee
+  - "<% if not active_auth %>apps/web/server/utils/auth.ts<% endif %>"
+  - "<% if not active_auth %>apps/web/server/db<% endif %>"
+  - "<% if not active_auth %>apps/web/server/api/auth<% endif %>"
+  # Dans apps/api : clients SDK optionnels (backend actif mais toggle desactive)
+  - "<% if not active_mail %>apps/api/app/core/mail.py<% endif %>"
+  - "<% if not active_shipping %>apps/api/app/core/shippo_client.py<% endif %>"
+  - "<% if not active_payment %>apps/api/app/core/stripe_client.py<% endif %>"

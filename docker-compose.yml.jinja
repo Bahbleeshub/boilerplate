@@ -1,10 +1,16 @@
 # =============================================================================
 # << project_name >> — Docker Compose (fichier unique)
-# Dev : docker compose up -> postgres<% if active_silo %> + silo<% endif %> + api (web/admin tournent en local via `bun run dev`)
-# Prod locale (verification build) : docker compose --profile prod up -> + web + admin
+# Les services generes dependent des toggles choisis lors de la creation :
+#   postgres  <- genere des que backend, CMS ou auth est actif
+#   silo      <- active_silo
+#   api       <- active_backend        |  web <- active_frontend
+#   admin     <- active_cms
+# Dev : docker compose up -> les services actifs (web/admin tournent en local via `bun run dev`)
+# Prod locale (verification build) : docker compose --profile prod up --build
 # =============================================================================
 
 services:
+<% if active_backend or active_cms or active_auth %>
   postgres:
     image: postgres:17
     container_name: << project_name >>_postgres
@@ -24,6 +30,7 @@ services:
       retries: 5
       start_period: 10s
     networks: [ << project_name >> ]
+<% endif %>
 <% if active_silo %>
 
   # Silo en local (voir docs/silo-provisioning.md du repo infra - fork
@@ -51,6 +58,7 @@ services:
       start_period: 5s
     networks: [ << project_name >> ]
 <% endif %>
+<% if active_backend %>
 
   api:
     build:
@@ -83,11 +91,13 @@ services:
         condition: service_healthy
 <% endif %>
     networks: [ << project_name >> ]
+<% endif %>
+<% if active_frontend %>
 
   web:
     build:
-      context: .
-      dockerfile: apps/web/Dockerfile
+      context: ./apps/web
+      dockerfile: Dockerfile
       target: production
     container_name: << project_name >>_web
     env_file: .env
@@ -95,11 +105,17 @@ services:
       - "3000:3000"
     profiles: ["prod"]
     depends_on:
+<% if active_backend %>
       api:
         condition: service_healthy
+<% endif %>
+<% if active_cms or active_auth %>
       postgres:
         condition: service_healthy
+<% endif %>
     networks: [ << project_name >> ]
+<% endif %>
+<% if active_cms and active_frontend %>
 
   admin:
     build:
@@ -115,9 +131,12 @@ services:
       postgres:
         condition: service_healthy
     networks: [ << project_name >> ]
+<% endif %>
 
 volumes:
+<% if active_backend or active_cms or active_auth %>
   << project_name >>_postgres_data:
+<% endif %>
 <% if active_silo %>
   << project_name >>_silo_data:
 <% endif %>

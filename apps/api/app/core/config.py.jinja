@@ -31,6 +31,37 @@ class Settings(BaseSettings):
             port=self.POSTGRES_PORT,
             path=self.POSTGRES_DB,
         )
+<% if active_auth and active_frontend %>
+
+    # Auth — verification JWT cote apps/api via JWKS (cote apps/web) :
+    # "zero DB, zero reseau" vers BetterAuth lui-meme
+    BETTER_AUTH_SECRET: str
+    NUXT_JWKS_URL: str  # http://web:3000/api/auth/jwks — PyJWKClient
+<% endif %>
+<% if active_mail %>
+
+    # SMTP2GO — envoi d'emails transactionnels (client aiosmtplib, STARTTLS :587)
+    SMTP2GO_HOST: str
+    SMTP2GO_PORT: int = 587
+    SMTP2GO_USER: str
+    SMTP2GO_PASSWORD: str
+    SMTP_FROM: str
+<% endif %>
+<% if active_shipping %>
+
+    # Shippo — expeditions (SDK officiel, cle API + secret webhook)
+    SHIPPO_API_KEY: str
+    SHIPPO_WEBHOOK_SECRET: str
+<% endif %>
+<% if active_payment %>
+
+    # Stripe — paiements (SDK officiel ; la cle publiee ne sert qu'au
+    # frontend, elle est conservee ici pour un .env unique)
+    STRIPE_SECRET_KEY: str
+    STRIPE_PUBLISHABLE_KEY: str
+    STRIPE_WEBHOOK_SECRET: str
+    STRIPE_PLATFORM_FEE_PERCENT: float
+<% endif %>
 <% if active_silo %>
 
     # Silo (stockage S3-compatible, voir docs/silo-provisioning.md du repo infra)

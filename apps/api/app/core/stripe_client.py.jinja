@@ -1,0 +1,21 @@
+from stripe import StripeClient
+
+from app.core.config import get_settings
+
+# Lazy — cree au premier appel, pas a l'import (permet les tests sans env vars).
+# Meme pattern que app/db/session.py : singleton module.
+_stripe_client: StripeClient | None = None
+
+
+def get_stripe_client() -> StripeClient:
+    """Client Stripe unique (SDK officiel, cle secret serveur).
+
+    STRIPE_PUBLISHABLE_KEY (cle frontend) et STRIPE_PLATFORM_FEE_PERCENT sont
+    exposes dans Settings pour le reste de l'app, pas consommes ici.
+    Scaffolding uniquement : pas de modeles metier (Vendor/Order/Payout...),
+    voir la decision 5 du plan d'implementation du template.
+    """
+    global _stripe_client
+    if _stripe_client is None:
+        _stripe_client = StripeClient(get_settings().STRIPE_SECRET_KEY)
+    return _stripe_client

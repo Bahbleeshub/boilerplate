@@ -29,12 +29,14 @@ jobs:
 
   e2e:
     name: "Phase 4: E2E Tests"
-    needs: integration
+    # Sans backend, la phase integration est un job skip : l'e2e ne l'attend pas
+    needs: <% if active_backend %>integration<% else %>unit-tests<% endif %>
     uses: ./.github/workflows/_phase-e2e.yml
 
   build:
     name: "Phase 5: Docker Build"
-    needs: e2e
+    # Sans frontend, la phase e2e est un job skip : le build ne l'attend pas
+    needs: <% if active_frontend %>e2e<% else %>integration<% endif %>
     uses: ./.github/workflows/_phase-build.yml
     secrets: inherit
 

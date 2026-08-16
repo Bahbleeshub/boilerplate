@@ -21,6 +21,18 @@ dependencies = [
   "pydantic-settings",
   # Client HTTP async (tests, appels sortants)
   "httpx",
+<% if active_mail %>
+  # Client SMTP asynchrone (SMTP2GO — envoi d'emails transactionnels, STARTTLS)
+  "aiosmtplib",
+<% endif %>
+<% if active_shipping %>
+  # SDK officiel Shippo (expeditions)
+  "shippo",
+<% endif %>
+<% if active_payment %>
+  # SDK officiel Stripe (paiements)
+  "stripe",
+<% endif %>
 <% if active_silo %>
   # Client S3-compatible (bucket Silo - fork drop-in de MinIO, voir
   # docs/silo-provisioning.md du repo infra)

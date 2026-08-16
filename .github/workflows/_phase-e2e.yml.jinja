@@ -6,6 +6,11 @@ on:
 jobs:
   e2e-tests:
     name: Web — E2E Tests (Playwright)
+    # Phase sans job actif quand le frontend est desactive : job skip (if:false)
+    # plutot que de le retirer, car un workflow_call doit garder au moins un job.
+<% if not active_frontend %>
+    if: false
+<% endif %>
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -30,8 +35,19 @@ jobs:
           NUXT_PUBLIC_MINIO_URL: "http://localhost:9000"
 <% endif %>
           NUXT_PUBLIC_SITE_URL: "http://localhost:3000"
+<% if (active_cms or active_auth) and active_frontend %>
           PAYLOAD_DATABASE_URL: "postgresql://test:test@localhost:5432/test"
+<% endif %>
+<% if active_cms and active_frontend %>
           PAYLOAD_SECRET: "e2e-build-secret-min-32-characters-long"
+<% endif %>
+<% if active_auth and active_frontend %>
+          BETTER_AUTH_SECRET: "e2e-better-auth-secret-min-32-characters"
+<% endif %>
+<% if active_auth_google and active_frontend %>
+          GOOGLE_CLIENT_ID: "e2e-google-client-id"
+          GOOGLE_CLIENT_SECRET: "e2e-google-client-secret"
+<% endif %>
       - name: Start Nuxt preview server
         run: bun run preview &
         working-directory: apps/web

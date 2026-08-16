@@ -4,6 +4,8 @@
 # docs/architecture.md du repo infra - middleware tailscale-only sur le
 # router admin) : ce job rejoint le tailnet puis SSHe sur le serveur pour
 # appeler l'API Dokploy localement, jamais d'appel public direct.
+# Les services deployes suivent les toggles de generation (workflows
+# _phase-build.yml : seule une image construite est deployee).
 # =============================================================================
 
 name: "Phase: Deploy"
@@ -19,12 +21,18 @@ jobs:
     strategy:
       matrix:
         include:
+<% if active_backend %>
           - service: API
             app_id_secret: DOKPLOY_API_APP_ID
+<% endif %>
+<% if active_frontend %>
           - service: Web
             app_id_secret: DOKPLOY_WEB_APP_ID
+<% endif %>
+<% if active_cms and active_frontend %>
           - service: Admin
             app_id_secret: DOKPLOY_ADMIN_APP_ID
+<% endif %>
       max-parallel: 1
     steps:
       - name: Connect to Tailscale

@@ -1,0 +1,19 @@
+from shippo import Shippo
+
+from app.core.config import get_settings
+
+# Lazy — cree au premier appel, pas a l'import (permet les tests sans env vars).
+# Meme pattern que app/db/session.py : singleton module.
+_shippo_client: Shippo | None = None
+
+
+def get_shippo_client() -> Shippo:
+    """Client Shippo unique (SDK officiel, API v2018-02-08 par defaut).
+
+    Scaffolding uniquement : pas de modeles metier (Shipment, rates...),
+    voir la decision 5 du plan d'implementation du template.
+    """
+    global _shippo_client
+    if _shippo_client is None:
+        _shippo_client = Shippo(api_key_header=get_settings().SHIPPO_API_KEY)
+    return _shippo_client
