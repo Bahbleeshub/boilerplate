@@ -41,14 +41,6 @@ CMD ["bun", "--bun", "next", "dev", "--webpack", "--port", "3000"]
 
 # --- Stage build : compile la version de production ------------------------
 FROM base AS build
-# Regenere l'import map avant le build : le webpack alias @web-payload pointe
-# vers des collections partagees (apps/web/payload/), l'import map committe
-# peut donc se desynchroniser de payload.config.ts entre deux builds.
-# --disable-transpile : le CLI Payload n'est pas officiellement supporte sous
-# Bun (cf. github.com/payloadcms/payload/issues/15015) - son hook de
-# transpilation TS via tsx casse sous Bun ("Cannot find module 'tsx://...'").
-# Ce flag delegue la transpilation TS au moteur natif de Bun a la place.
-RUN bunx --bun payload generate:importmap --disable-transpile
 RUN bun --bun run build
 
 # --- Stage production : garde node_modules + build, lance next start -------
