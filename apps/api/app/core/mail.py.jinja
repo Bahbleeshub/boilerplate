@@ -1,0 +1,28 @@
+from aiosmtplib import SMTP
+
+from app.core.config import get_settings
+
+# Lazy — cree au premier appel, pas a l'import (permet les tests sans env vars).
+# Meme pattern que app/db/session.py : singleton module, instancie a la volee.
+_smtp_client: SMTP | None = None
+
+
+def get_mail_client() -> SMTP:
+    """Client SMTP unique (SMTP2GO, STARTTLS automatique sur le port 587).
+
+    L'attribut SMTP_FROM est laisse au caller (sujet des templates d'email,
+    hors scope de ce scaffolding). Connexion : smtp.connect() puis send_message().
+    """
+    global _smtp_client
+    if _smtp_client is None:
+        settings = get_settings()
+        _smtp_client = SMTP(
+            hostname=settings.SMTP2GO_HOST,
+            port=settings.SMTP2GO_PORT,
+            username=settings.SMTP2GO_USER,
+            password=settings.SMTP2GO_PASSWORD,
+            # STARTTLS par defaut quand le serveur le propose (port 587) ;
+            # use_tls=True serait une erreur ici (TLS des le connect = port 465)
+            use_tls=False,
+        )
+    return _smtp_client
