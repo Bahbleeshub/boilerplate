@@ -130,7 +130,7 @@ jobs:
           else
             test ! -e /tmp/generated/apps/web
           fi
-          if [[ "${{ matrix.active_cms }}" == "true" ]]; then
+          if [[ "${{ matrix.active_cms }}" == "true" && "${{ matrix.active_frontend }}" == "true" ]]; then
             test -d /tmp/generated/apps/admin
           else
             test ! -e /tmp/generated/apps/admin
@@ -138,7 +138,7 @@ jobs:
           if [[ "${{ matrix.active_cms }}" == "false" ]]; then
             test ! -e /tmp/generated/apps/web/payload.config.ts
           fi
-          if [[ "${{ matrix.active_auth }}" == "false" ]]; then
+          if [[ "${{ matrix.active_auth }}" == "false" || "${{ matrix.active_frontend }}" == "false" ]]; then
             test ! -e /tmp/generated/apps/web/server/utils/auth.ts
           fi
 

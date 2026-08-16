@@ -61,7 +61,7 @@ jobs:
           MINIO_SECRET_KEY: testtest
           MINIO_BUCKET: test-bucket
 <% endif %>
-<% if active_auth %>
+<% if active_auth and active_frontend %>
           BETTER_AUTH_SECRET: test-better-auth-secret-min-32-characters
           NUXT_JWKS_URL: http://localhost:3000/api/auth/jwks
 <% endif %>

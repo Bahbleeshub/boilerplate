@@ -180,10 +180,12 @@ _exclude:
   - ".svn"
   - "CHANGELOG.md"
   - ".github/workflows/test-template.yml"
-  # Apps entieres
+  # Apps entieres. Note : une question cachee par `when:` garde sa valeur par
+  # defaut dans les reponses (ex. active_cms=true quand active_frontend=false),
+  # les conditions verifient donc TOUJOURS aussi le toggle parent physique.
   - "<% if not active_backend %>apps/api<% endif %>"
   - "<% if not active_frontend %>apps/web<% endif %>"
-  - "<% if not active_cms %>apps/admin<% endif %>"
+  - "<% if not active_cms or not active_frontend %>apps/admin<% endif %>"
   # Dans apps/web : Payload quand le CMS est desactive
   - "<% if not active_cms %>apps/web/payload.config.ts<% endif %>"
   - "<% if not active_cms %>apps/web/payload<% endif %>"

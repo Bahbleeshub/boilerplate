@@ -35,16 +35,16 @@ jobs:
           NUXT_PUBLIC_MINIO_URL: "http://localhost:9000"
 <% endif %>
           NUXT_PUBLIC_SITE_URL: "http://localhost:3000"
-<% if active_cms or active_auth %>
+<% if (active_cms or active_auth) and active_frontend %>
           PAYLOAD_DATABASE_URL: "postgresql://test:test@localhost:5432/test"
 <% endif %>
-<% if active_cms %>
+<% if active_cms and active_frontend %>
           PAYLOAD_SECRET: "e2e-build-secret-min-32-characters-long"
 <% endif %>
-<% if active_auth %>
+<% if active_auth and active_frontend %>
           BETTER_AUTH_SECRET: "e2e-better-auth-secret-min-32-characters"
 <% endif %>
-<% if active_auth_google %>
+<% if active_auth_google and active_frontend %>
           GOOGLE_CLIENT_ID: "e2e-google-client-id"
           GOOGLE_CLIENT_SECRET: "e2e-google-client-secret"
 <% endif %>

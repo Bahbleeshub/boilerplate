@@ -14,12 +14,12 @@ Ce projet a ete genere avec les toggles suivants (reponses `copier.yml` du proje
 | Toggle | Valeur | Impact |
 |--------|--------|--------|
 | `active_frontend` (Nuxt) | << active_frontend >> | generation de `apps/web` |
-| `active_cms` (Payload) | << active_cms >> | generation de `apps/web/payload*` et `apps/admin` |
-| `active_auth` (BetterAuth) | << active_auth >> | route `/api/auth/*` dans `apps/web` |
+| `active_cms` (Payload) | << active_cms and active_frontend >> | generation de `apps/web/payload*` et `apps/admin` |
+| `active_auth` (BetterAuth) | << active_auth and active_frontend >> | route `/api/auth/*` dans `apps/web` |
 | `active_backend` (FastAPI) | << active_backend >> | generation de `apps/api` |
-| `active_mail` (SMTP2GO) | << active_mail >> | client SMTP dans `apps/api` |
-| `active_shipping` (Shippo) | << active_shipping >> | client Shippo dans `apps/api` |
-| `active_payment` (Stripe) | << active_payment >> | client Stripe dans `apps/api` |
+| `active_mail` (SMTP2GO) | << active_mail and active_backend >> | client SMTP dans `apps/api` |
+| `active_shipping` (Shippo) | << active_shipping and active_backend >> | client Shippo dans `apps/api` |
+| `active_payment` (Stripe) | << active_payment and active_backend >> | client Stripe dans `apps/api` |
 | `active_silo` (S3) | << active_silo >> | bucket Silo/MinIO |
 
 ```
@@ -54,13 +54,13 @@ docker compose up          # services actifs listes dans le fichier compose
 cd apps/web && bun install && bun run dev     # Nuxt en local, port 3000
 ```
 <% endif %>
-<% if active_cms %>
+<% if active_cms and active_frontend %>
 
 ```bash
 cd apps/admin && bun install && bun run dev   # Panel Payload en local, port 3000 (a lancer separement de web)
 ```
 <% endif %>
-<% if active_frontend or active_cms %>
+<% if active_frontend %>
 
 Verification build de production complete (services conteneurises) :
 
@@ -79,7 +79,7 @@ uv run alembic revision --autogenerate -m "description"
 uv run alembic upgrade head
 ```
 <% endif %>
-<% if active_auth %>
+<% if active_auth and active_frontend %>
 
 Les tables BetterAuth (`user`, `session`, `account`, `verification`, `jwks`) vivent dans le schema `public` et sont gerees par la CLI BetterAuth, jamais par Alembic (le schema initial est commite dans `apps/web/server/db/migrations/auth-schema.ts`).
 

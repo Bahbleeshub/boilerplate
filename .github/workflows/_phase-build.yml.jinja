@@ -23,10 +23,10 @@ jobs:
 <% endif %>
 <% if active_frontend %>
           - image: web
-            context: .
+            context: ./apps/web
             dockerfile: apps/web/Dockerfile
 <% endif %>
-<% if active_cms %>
+<% if active_cms and active_frontend %>
           - image: admin
             context: .
             dockerfile: apps/admin/Dockerfile

@@ -46,10 +46,9 @@ export const auth = betterAuth({
     user: {
         additionalFields: {
             // Seul champ custom sur user — tout le reste est natif Better Auth
-            // trust_level et stripe_account_id sont dans public.vendors (pas ici)
             role: {
                 type: "string",
-                defaultValue: "buyer", // tout nouveau compte = acheteur par défaut
+                defaultValue: "user",
                 input: false, // non modifiable par l'utilisateur lui-même
             },
         },
@@ -58,7 +57,7 @@ export const auth = betterAuth({
     plugins: [
         jwt({
             jwt: {
-                // Payload minimal — vendor_id non inclus, lookup FastAPI via public.vendors.user_id
+                // Payload JWT minimal — a etendre selon les besoins du projet
                 definePayload: ({ user }) => ({
                     id: user.id,
                     email: user.email,
@@ -70,7 +69,7 @@ export const auth = betterAuth({
 
     advanced: {
         database: {
-            // Forcer le type uuid PostgreSQL sur tous les IDs — cohérence avec public.vendors et FastAPI
+            // Forcer le type uuid PostgreSQL sur tous les IDs — cohérence avec le schema public et FastAPI
             generateId: "uuid",
         },
     },

@@ -31,7 +31,7 @@ class Settings(BaseSettings):
             port=self.POSTGRES_PORT,
             path=self.POSTGRES_DB,
         )
-<% if active_auth %>
+<% if active_auth and active_frontend %>
 
     # Auth — verification JWT cote apps/api via JWKS (cote apps/web) :
     # "zero DB, zero reseau" vers BetterAuth lui-meme

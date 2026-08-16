@@ -96,8 +96,8 @@ services:
 
   web:
     build:
-      context: .
-      dockerfile: apps/web/Dockerfile
+      context: ./apps/web
+      dockerfile: Dockerfile
       target: production
     container_name: << project_name >>_web
     env_file: .env
@@ -115,7 +115,7 @@ services:
 <% endif %>
     networks: [ << project_name >> ]
 <% endif %>
-<% if active_cms %>
+<% if active_cms and active_frontend %>
 
   admin:
     build:
