@@ -179,6 +179,7 @@ _exclude:
   - ".DS_Store"
   - ".svn"
   - "CHANGELOG.md"
+  - ".github/README.md"
   - ".github/workflows/test-template.yml"
   # Apps entieres. Note : une question cachee par `when:` garde sa valeur par
   # defaut dans les reponses (ex. active_cms=true quand active_frontend=false),
