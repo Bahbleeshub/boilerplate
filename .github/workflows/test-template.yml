@@ -1,9 +1,19 @@
 # =============================================================================
 # CI du template lui-meme (pas des projets generes) : genere un projet via
-# `copier copy` avec des reponses de test, puis build reellement les trois
-# images Docker (api, web, admin) - pas seulement que le rendu Jinja
-# s'execute sans erreur. Matrice sur active_silo pour couvrir les deux
-# branches conditionnelles du template.
+# `copier copy` avec des reponses de test, puis build reellement les images
+# Docker des apps generees - pas seulement que le rendu Jinja s'execute sans
+# erreur. Matrice sur un sous-ensemble representatif des toggles modulaires
+# (le produit cartesien complet de 8 booleens imbriques est irrealiste) :
+#   - default      : toutes les valeurs par defaut
+#   - no-backend   : frontend + CMS + admin seuls        (decision 1 : Postgres
+#                    reste genere via active_cms)
+#   - no-frontend  : backend seul, API pure (+ active_silo=false pour
+#                    conserver la couverture silo:false historique)
+#   - no-cms       : frontend sans Payload mais avec BetterAuth (PAYLOAD_* a
+#                    demi actif, chaine PAYLOAD_DATABASE_URL partagee)
+#   - full         : tout actif, y compris shipping/payment/google
+# --vcs-ref HEAD : valide le contenu de la PR, pas le dernier tag (Copier
+# resout le ref par defaut vers le tag le plus proche quand il manque).
 # =============================================================================
 
 name: Test Template
@@ -15,11 +25,61 @@ on:
 
 jobs:
   generate-and-build:
-    name: Generate (active_silo=${{ matrix.active_silo }}) & Build
+    name: Generate (${{ matrix.name }}) & Build
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        active_silo: [true, false]
+        include:
+          - name: default
+            active_silo: true
+            active_frontend: true
+            active_cms: true
+            active_auth: true
+            active_auth_google: true
+            active_backend: true
+            active_mail: true
+            active_shipping: false
+            active_payment: false
+          - name: no-backend
+            active_silo: true
+            active_frontend: true
+            active_cms: true
+            active_auth: true
+            active_auth_google: true
+            active_backend: false
+            active_mail: true
+            active_shipping: false
+            active_payment: false
+          - name: no-frontend
+            active_silo: false
+            active_frontend: false
+            active_cms: false
+            active_auth: false
+            active_auth_google: false
+            active_backend: true
+            active_mail: true
+            active_shipping: false
+            active_payment: false
+          - name: no-cms
+            active_silo: true
+            active_frontend: true
+            active_cms: false
+            active_auth: true
+            active_auth_google: false
+            active_backend: true
+            active_mail: true
+            active_shipping: false
+            active_payment: false
+          - name: full
+            active_silo: true
+            active_frontend: true
+            active_cms: true
+            active_auth: true
+            active_auth_google: true
+            active_backend: true
+            active_mail: true
+            active_shipping: true
+            active_payment: true
     steps:
       - uses: actions/checkout@v4
 
@@ -33,9 +93,18 @@ jobs:
       - name: Generate test project
         run: |
           copier copy . /tmp/generated \
+            --vcs-ref HEAD \
             --data project_name=test-project \
             --data project_description="Projet de test genere par la CI du template" \
             --data active_silo=${{ matrix.active_silo }} \
+            --data active_frontend=${{ matrix.active_frontend }} \
+            --data active_cms=${{ matrix.active_cms }} \
+            --data active_auth=${{ matrix.active_auth }} \
+            --data active_auth_google=${{ matrix.active_auth_google }} \
+            --data active_backend=${{ matrix.active_backend }} \
+            --data active_mail=${{ matrix.active_mail }} \
+            --data active_shipping=${{ matrix.active_shipping }} \
+            --data active_payment=${{ matrix.active_payment }} \
             --defaults --trust
 
       - name: Verify no leftover Jinja delimiters
@@ -49,16 +118,44 @@ jobs:
             exit 1
           fi
 
+      - name: Verify apps are generated per toggles
+        run: |
+          if [[ "${{ matrix.active_backend }}" == "true" ]]; then
+            test -d /tmp/generated/apps/api
+          else
+            test ! -e /tmp/generated/apps/api
+          fi
+          if [[ "${{ matrix.active_frontend }}" == "true" ]]; then
+            test -d /tmp/generated/apps/web
+          else
+            test ! -e /tmp/generated/apps/web
+          fi
+          if [[ "${{ matrix.active_cms }}" == "true" ]]; then
+            test -d /tmp/generated/apps/admin
+          else
+            test ! -e /tmp/generated/apps/admin
+          fi
+          if [[ "${{ matrix.active_cms }}" == "false" ]]; then
+            test ! -e /tmp/generated/apps/web/payload.config.ts
+          fi
+          if [[ "${{ matrix.active_auth }}" == "false" ]]; then
+            test ! -e /tmp/generated/apps/web/server/utils/auth.ts
+          fi
+
       - name: Build api image
+        if: matrix.active_backend
         run: docker build --target dev -t test-project-api /tmp/generated/apps/api
 
       - name: Build web image
+        if: matrix.active_frontend
         run: docker build --target production -f /tmp/generated/apps/web/Dockerfile -t test-project-web /tmp/generated/apps/web
 
       - name: Build admin image
+        if: matrix.active_cms
         run: docker build --target production -f /tmp/generated/apps/admin/Dockerfile -t test-project-admin /tmp/generated
 
       - name: Ruff check (api)
+        if: matrix.active_backend
         run: |
           cd /tmp/generated/apps/api
           pip install uv

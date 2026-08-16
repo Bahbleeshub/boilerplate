@@ -4,6 +4,7 @@ on:
   workflow_call:
 
 jobs:
+<% if active_backend %>
   backend-unit-tests:
     name: API — Unit Tests
     runs-on: ubuntu-latest
@@ -27,10 +28,33 @@ jobs:
 <% if active_silo %>
           MINIO_ENDPOINT: http://localhost:9000
           MINIO_ACCESS_KEY: test
-          MINIO_SECRET_KEY: test
+          MINIO_SECRET_KEY: testtest
           MINIO_BUCKET: test-bucket
 <% endif %>
+<% if active_auth %>
+          BETTER_AUTH_SECRET: test-better-auth-secret-min-32-characters
+          NUXT_JWKS_URL: http://localhost:3000/api/auth/jwks
+<% endif %>
+<% if active_mail %>
+          SMTP2GO_HOST: localhost
+          SMTP2GO_PORT: "587"
+          SMTP2GO_USER: test
+          SMTP2GO_PASSWORD: test
+          SMTP_FROM: test@example.com
+<% endif %>
+<% if active_shipping %>
+          SHIPPO_API_KEY: test
+          SHIPPO_WEBHOOK_SECRET: test
+<% endif %>
+<% if active_payment %>
+          STRIPE_SECRET_KEY: sk_test_test
+          STRIPE_PUBLISHABLE_KEY: pk_test_test
+          STRIPE_WEBHOOK_SECRET: whsec_test
+          STRIPE_PLATFORM_FEE_PERCENT: "3"
+<% endif %>
 
+<% endif %>
+<% if active_frontend %>
   frontend-unit-tests:
     name: Web — Unit Tests
     runs-on: ubuntu-latest
@@ -47,3 +71,4 @@ jobs:
         working-directory: apps/web
       - run: bun run test:ci
         working-directory: apps/web
+<% endif %>

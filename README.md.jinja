@@ -9,56 +9,67 @@ Voir le repo infra [`Bahbleeshub/Infra`](https://github.com/Bahbleeshub/Infra) p
 
 ## Architecture
 
-```
-┌─────────────────────────────────────────┐
-│  apps/web/ — Nuxt 4 + Payload CMS       │
-│  (meme container, meme process Node.js) │
-│                                         │
-│  Nuxt 4  (SSR, BFF)                     │
-│       ↕  Local API — zero HTTP          │
-│  Payload CMS  (contenu, admin desactive)│
-└──────────────────┬──────────────────────┘
-                   │ HTTP reseau Docker interne
-┌──────────────────▼──────────────────────┐
-│  apps/api/ — FastAPI                    │
-└──────────────────┬──────────────────────┘
-                   │
-┌──────────────────▼──────────────────────┐
-│  apps/admin/ — Next.js                  │
-│  Panel d'administration Payload CMS     │
-│  (memes collections que apps/web,       │
-│   importees via l'alias @web-payload)   │
-└──────────────────┬──────────────────────┘
-                   │
-┌──────────────────▼──────────────────────┐
-│  PostgreSQL — deux schemas              │
-│  schema "payload"  ← Payload CMS        │
-│  schema "public"   ← FastAPI            │
-└─────────────────────────────────────────┘
-<% if active_silo %>       + stockage Silo (S3-compatible, fork drop-in MinIO)<% endif %>
-```
+Ce projet a ete genere avec les toggles suivants (reponses `copier.yml` du projet) :
 
-Les trois services (`api`, `web`, `admin`) sont deployes independamment sur Dokploy, chacun avec sa propre image Docker et son propre workflow de deploiement (voir `.github/workflows/`).
+| Toggle | Valeur | Impact |
+|--------|--------|--------|
+| `active_frontend` (Nuxt) | << active_frontend >> | generation de `apps/web` |
+| `active_cms` (Payload) | << active_cms >> | generation de `apps/web/payload*` et `apps/admin` |
+| `active_auth` (BetterAuth) | << active_auth >> | route `/api/auth/*` dans `apps/web` |
+| `active_backend` (FastAPI) | << active_backend >> | generation de `apps/api` |
+| `active_mail` (SMTP2GO) | << active_mail >> | client SMTP dans `apps/api` |
+| `active_shipping` (Shippo) | << active_shipping >> | client Shippo dans `apps/api` |
+| `active_payment` (Stripe) | << active_payment >> | client Stripe dans `apps/api` |
+| `active_silo` (S3) | << active_silo >> | bucket Silo/MinIO |
+
+```
+<< project_name >>/
+├── apps/
+<% if active_frontend %>%   ├── web/          — Nuxt 4, SSR/BFF<% if active_cms %> + Payload CMS<% endif %><% if active_auth %> + BetterAuth (auth) <% endif %>
+<% endif %><% if active_frontend and active_cms %>│   │   ├── payload.config.ts + payload/  — collections CMS (partagees avec apps/admin)
+<% endif %><% if active_frontend and active_auth %>│   │   ├── server/utils/auth.ts          — instance BetterAuth (pg.Pool)
+<% endif %><% if active_backend %>%   ├── api/          — FastAPI<% if active_mail %> + client SMTP<% endif %><% if active_shipping %> + client Shippo<% endif %><% if active_payment %> + client Stripe<% endif %>
+<% endif %><% if active_cms %>%   └── admin/        — Next.js, panel d'administration Payload
+<% endif %>│
+<% if active_backend or active_cms or active_auth %>└── PostgreSQL     — schema "public" (FastAPI/BetterAuth), schema "payload" (CMS)
+<% endif %><% if active_silo %>    + Silo (S3-compatible, fork drop-in MinIO)
+<% endif %>```
+
+Les services deployables sont independants sur Dokploy, chacun avec sa propre image Docker et son propre workflow de deploiement (voir `.github/workflows/`).
+Les services absents de ce projet (toggles a false) ne sont ni generes ni deployes : inutile de les provisionner cote infra.
 
 ## Demarrage local
+<% if active_backend or active_cms or active_auth or active_silo %>
 
 ```bash
 cp .env.example .env
 # Remplir .env avec des valeurs de dev (voir commentaires dans le fichier)
 
-docker compose up          # postgres<% if active_silo %> + silo<% endif %> + api (hot-reload)
+docker compose up          # services actifs listes dans le fichier compose
+```
+<% endif %>
+<% if active_frontend %>
 
+```bash
 cd apps/web && bun install && bun run dev     # Nuxt en local, port 3000
+```
+<% endif %>
+<% if active_cms %>
+
+```bash
 cd apps/admin && bun install && bun run dev   # Panel Payload en local, port 3000 (a lancer separement de web)
 ```
+<% endif %>
+<% if active_frontend or active_cms %>
 
-Verification build de production complete (les trois services conteneurises) :
+Verification build de production complete (services conteneurises) :
 
 ```bash
 docker compose --profile prod up --build
 ```
-
+<% endif %>
 ## Base de donnees et migrations
+<% if active_backend %>
 
 `apps/api` utilise Alembic (schema `public` uniquement — le schema `payload` est gere par Payload CMS lui-meme, jamais par Alembic).
 
@@ -67,22 +78,36 @@ cd apps/api
 uv run alembic revision --autogenerate -m "description"
 uv run alembic upgrade head
 ```
+<% endif %>
+<% if active_auth %>
 
+Les tables BetterAuth (`user`, `session`, `account`, `verification`, `jwks`) vivent dans le schema `public` et sont gerees par la CLI BetterAuth, jamais par Alembic (le schema initial est commite dans `apps/web/server/db/migrations/auth-schema.ts`).
+
+```bash
+cd apps/web
+bun run auth:generate    # (re)generer le schema de migration
+bun run auth:migrate     # appliquer les migrations BetterAuth
+```
+<% endif %>
 ## Provisioning infra (hors scope de ce template)
 
 Ce template genere le code applicatif et son CI/CD.
 Il ne provisionne pas l'infrastructure partagee.
 Avant le premier deploiement, obtenir aupres du repo infra :
+<% if active_backend or active_cms or active_auth %>
 
 - Une base PostgreSQL dediee — voir [`docs/postgres-provisioning.md`](https://github.com/Bahbleeshub/Infra/blob/main/docs/postgres-provisioning.md) du repo infra.
+<% endif %>
 <% if active_silo %>
 - Un bucket Silo `silo-<< project_name >>` avec ses identifiants — voir [`docs/silo-provisioning.md`](https://github.com/Bahbleeshub/Infra/blob/main/docs/silo-provisioning.md) du repo infra.
 <% endif %>
-- Trois services Dokploy (un par app), leurs `applicationId` a renseigner dans les secrets GitHub Actions du projet (voir `.github/workflows/_phase-deploy.yml`).
+- Les services Dokploy composant ce projet (voir tableau Architecture), leurs `applicationId` a renseigner dans les secrets GitHub Actions du projet (voir `.github/workflows/_phase-deploy.yml`).
 
 ## CI/CD
 
 Le workflow `.github/workflows/ci-deploy.yml` s'execute sur chaque push vers `main` : lint, tests unitaires, tests d'integration, tests e2e, build+push des images GHCR, puis deploiement Dokploy — dans cet ordre, chaque phase bloquant la suivante en cas d'echec.
+Chaque phase ne s'execute que pour les apps generees (jobs conditionnels selon les toggles).
 Le deploiement se fait via un tunnel Tailscale + SSH vers le serveur, conforme au modele d'acces Tailnet-only de la plateforme (voir `docs/architecture.md` du repo infra) — jamais d'appel direct et public a l'API Dokploy.
 
 Des workflows separes (`backend-ci.yml`, `frontend-ci.yml`, `admin-ci.yml`) s'executent sur chaque pull request pour un retour rapide, sans attendre le pipeline complet.
+Ils ne declenchent que si le dossier de l'app correspondante existe et a change (matrice `paths:`), donc jamais de job casse sur une app non generee.
