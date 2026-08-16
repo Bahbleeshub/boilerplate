@@ -3,11 +3,16 @@
     "version": "0.0.1",
     "private": true,
     "scripts": {
-        "dev": "next dev --webpack --port 3000",
+        "dev": "bun --env-file=../../.env run dev:next",
+        "dev:next": "next dev --webpack --port 3000",
         "build": "next build --webpack",
-        "start": "next start --port 3000"
+        "start": "next start --port 3000",
+        "generate:importmap": "bunx --bun payload generate:importmap --disable-transpile"
     },
     "dependencies": {
+<% if active_silo %>
+        "@aws-sdk/client-s3": "latest",
+<% endif %>
         "@payloadcms/db-postgres": "latest",
         "@payloadcms/next": "latest",
         "@payloadcms/richtext-lexical": "latest",

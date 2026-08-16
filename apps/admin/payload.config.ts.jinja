@@ -11,6 +11,12 @@ import { postgresAdapter } from "@payloadcms/db-postgres";
 import { lexicalEditor } from "@payloadcms/richtext-lexical";
 <% if active_silo %>
 import { s3Storage } from "@payloadcms/storage-s3";
+import {
+    CreateBucketCommand,
+    HeadBucketCommand,
+    PutBucketPolicyCommand,
+    S3Client,
+} from "@aws-sdk/client-s3";
 <% endif %>
 import sharp from "sharp";
 import { Media } from "@web-payload/collections/media";
@@ -19,6 +25,43 @@ export default buildConfig({
     editor: lexicalEditor({}),
     collections: [Media],
     sharp,
+<% if active_silo %>
+    onInit: async () => {
+        const bucket = process.env.MINIO_BUCKET ?? "silo-<< project_name >>";
+        const client = new S3Client({
+            endpoint: process.env.MINIO_ENDPOINT ?? "http://silo:9000",
+            region: "us-east-1",
+            credentials: {
+                accessKeyId: process.env.MINIO_ACCESS_KEY!,
+                secretAccessKey: process.env.MINIO_SECRET_KEY!,
+            },
+            forcePathStyle: true,
+        });
+
+        try {
+            await client.send(new HeadBucketCommand({ Bucket: bucket }));
+        } catch {
+            // Bucket absent — creation + politique lecture publique
+            await client.send(new CreateBucketCommand({ Bucket: bucket }));
+            await client.send(
+                new PutBucketPolicyCommand({
+                    Bucket: bucket,
+                    Policy: JSON.stringify({
+                        Version: "2012-10-17",
+                        Statement: [
+                            {
+                                Effect: "Allow",
+                                Principal: { AWS: ["*"] },
+                                Action: ["s3:GetObject"],
+                                Resource: [`arn:aws:s3:::${bucket}/*`],
+                            },
+                        ],
+                    }),
+                }),
+            );
+        }
+    },
+<% endif %>
     db: postgresAdapter({
         pool: {
             connectionString: process.env.PAYLOAD_DATABASE_URL,
