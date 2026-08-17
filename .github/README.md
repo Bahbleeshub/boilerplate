@@ -117,24 +117,3 @@ mon-projet/
 
 Chaque service deployable a sa propre image Docker et son propre workflow de deploiement, independants les uns des autres.
 Un service absent du projet genere (toggle a `false`) n'est ni construit, ni deploye : inutile de le provisionner cote infra.
-
-## Mettre a jour un projet deja genere
-
-```bash
-cd mon-projet
-copier update --trust
-```
-
-Copier compare les reponses precedentes (stockees dans `.copier-answers.yml`) a la nouvelle version du template, applique les changements et signale les conflits eventuels avec les fichiers personnalises depuis la generation.
-`.env` n'est jamais ecrase par un `copier update` (voir `_skip_if_exists` dans `copier.yml`).
-
-## Versions
-
-Ce template suit [Semantic Versioning](https://semver.org/lang/fr/).
-Voir [`CHANGELOG.md`](../CHANGELOG.md) pour le detail de chaque version.
-
-Pour figer un projet sur une version precise plutot que la derniere disponible :
-
-```bash
-copier copy --vcs-ref v0.2.0 gh:Bahbleeshub/boilerplate mon-projet
-```

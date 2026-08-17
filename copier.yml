@@ -161,9 +161,8 @@ _skip_if_exists:
 # Definir `_exclude` REMPLACE entierement la liste par defaut de Copier
 # (copier.yaml/copier.yml/~*/*.py[co]/__pycache__/.git/.DS_Store/.svn) -
 # elle est donc reprise ici en entier, en plus des exclusions propres a ce
-# template (CHANGELOG.md decrit les versions du template lui-meme,
-# test-template.yml lance `copier copy` sur le template - cible non
-# pertinente une fois genere).
+# template (test-template.yml lance `copier copy` sur le template - cible
+# non pertinente une fois genere).
 #
 # Les entrees conditionnelles sont des motifs gitignore-style rendus par
 # Jinja avant evaluation (les toggles actifs produisent un motif vide,
@@ -178,7 +177,6 @@ _exclude:
   - ".git"
   - ".DS_Store"
   - ".svn"
-  - "CHANGELOG.md"
   - ".github/README.md"
   - ".github/workflows/test-template.yml"
   # Apps entieres. Note : une question cachee par `when:` garde sa valeur par
