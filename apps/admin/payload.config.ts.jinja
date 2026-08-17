@@ -20,6 +20,7 @@ import {
 <% endif %>
 import sharp from "sharp";
 import { Media } from "@web-payload/collections/media";
+import { migrations } from "@web-payload/migrations";
 
 export default buildConfig({
     editor: lexicalEditor({}),
@@ -67,6 +68,7 @@ export default buildConfig({
             connectionString: process.env.PAYLOAD_DATABASE_URL,
         },
         schemaName: "payload",
+        prodMigrations: migrations,
     }),
 <% if active_silo %>
     plugins: [

@@ -4,16 +4,29 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "dev": "nuxt dev",
+        "dev": "bun --bun --env-file=../../.env run dev:next",
+        "dev:next": "nuxt dev",
         "postinstall": "nuxt prepare",
-        "build": "nuxt build",
-        "preview": "nuxt preview",
+        "build": "bun --bun --env-file=../../.env run build:nuxt",
+        "build:nuxt": "nuxt build",
+        "preview": "bun --bun --env-file=../../.env run preview:nuxt",
+        "preview:nuxt": "nuxt preview",
         "test": "vitest run",
         "test:ci": "vitest run",
         "test:e2e": "playwright test",
         "lint": "eslint .",
         "lint:fix": "eslint . --fix",
         "type-check": "nuxt typecheck"
+<% if active_cms %>,
+        "payload": "bun --bun --env-file=../../.env run payload:cli",
+        "payload:cli": "payload --disable-transpile",
+        "migrate:create": "bun --bun --env-file=../../.env run migrate:create:cli",
+        "migrate:create:cli": "payload migrate:create --disable-transpile",
+        "migrate:status": "bun --bun --env-file=../../.env run migrate:status:cli",
+        "migrate:status:cli": "payload migrate:status --disable-transpile",
+        "migrate": "bun --bun --env-file=../../.env run migrate:cli",
+        "migrate:cli": "payload migrate --disable-transpile"
+<% endif %>
 <% if active_auth %>,
         "auth:generate": "bunx auth@latest generate --config server/utils/auth.ts --output server/db/migrations",
         "auth:migrate": "bunx auth@latest migrate --config server/utils/auth.ts"

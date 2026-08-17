@@ -18,6 +18,7 @@ import { s3Storage } from "@payloadcms/storage-s3";
 import { buildConfig } from "payload";
 import sharp from "sharp";
 import { Media } from "./payload/collections/media";
+import { migrations } from "./payload/migrations";
 import env from "./server/utils/env";
 
 export default buildConfig({
@@ -67,6 +68,8 @@ export default buildConfig({
             connectionString: env.PAYLOAD_DATABASE_URL,
         },
         schemaName: "payload",
+        migrationDir: "./payload/migrations",
+        prodMigrations: migrations,
     }),
 <% if active_silo %>
     plugins: [

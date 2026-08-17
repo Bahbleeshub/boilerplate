@@ -3,11 +3,14 @@
     "version": "0.0.1",
     "private": true,
     "scripts": {
-        "dev": "bun --env-file=../../.env run dev:next",
+        "dev": "bun --bun --env-file=../../.env run dev:next",
         "dev:next": "next dev --webpack --port 3000",
-        "build": "next build --webpack",
-        "start": "next start --port 3000",
-        "generate:importmap": "bunx --bun payload generate:importmap --disable-transpile"
+        "build": "bun --bun --env-file=../../.env run build:next",
+        "build:next": "next build --webpack",
+        "start": "bun --bun --env-file=../../.env run start:next",
+        "start:next": "next start --port 3000",
+        "generate:importmap": "bun --bun --env-file=../../.env run generate:importmap:cli",
+        "generate:importmap:cli": "payload generate:importmap --disable-transpile"
     },
     "dependencies": {
 <% if active_silo %>

@@ -12,15 +12,14 @@
 services:
 <% if active_backend or active_cms or active_auth %>
   postgres:
-    image: postgres:17
+    image: postgres:18
     container_name: << project_name >>_postgres
-    env_file: .env
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
     volumes:
-      - << project_name >>_postgres_data:/var/lib/postgresql/data
+      - << project_name >>_postgres_data:/var/lib/postgresql
     ports:
       - "5432:5432"
     healthcheck:
@@ -40,7 +39,6 @@ services:
   silo:
     image: pgsty/silo:latest
     container_name: << project_name >>_silo
-    env_file: .env
     environment:
       MINIO_ROOT_USER: ${MINIO_ACCESS_KEY}
       MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY}
@@ -66,7 +64,39 @@ services:
       dockerfile: Dockerfile
       target: dev
     container_name: << project_name >>_api
-    env_file: .env
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_SERVER: ${POSTGRES_SERVER}
+      POSTGRES_PORT: ${POSTGRES_PORT}
+      POSTGRES_DB: ${POSTGRES_DB}
+<% if active_auth and active_frontend %>
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      NUXT_JWKS_URL: "http://web:3000/api/auth/jwks"
+<% endif %>
+<% if active_mail %>
+      SMTP2GO_HOST: ${SMTP2GO_HOST}
+      SMTP2GO_PORT: ${SMTP2GO_PORT}
+      SMTP2GO_USER: ${SMTP2GO_USER}
+      SMTP2GO_PASSWORD: ${SMTP2GO_PASSWORD}
+      SMTP_FROM: ${SMTP_FROM}
+<% endif %>
+<% if active_shipping %>
+      SHIPPO_API_KEY: ${SHIPPO_API_KEY}
+      SHIPPO_WEBHOOK_SECRET: ${SHIPPO_WEBHOOK_SECRET}
+<% endif %>
+<% if active_payment %>
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY}
+      STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET}
+      STRIPE_PLATFORM_FEE_PERCENT: ${STRIPE_PLATFORM_FEE_PERCENT}
+<% endif %>
+<% if active_silo %>
+      MINIO_ENDPOINT: "http://silo:9000"
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
+      MINIO_BUCKET: ${MINIO_BUCKET}
+<% endif %>
     ports:
       - "8000:8000"
     develop:
@@ -100,10 +130,44 @@ services:
       dockerfile: Dockerfile
       target: production
     container_name: << project_name >>_web
-    env_file: .env
+    environment:
+      NODE_ENV: production
+<% if active_backend %>
+      NUXT_API_URL: "http://api:8000"
+<% endif %>
+      NUXT_PUBLIC_SITE_URL: ${NUXT_PUBLIC_SITE_URL}
+<% if active_silo %>
+      NUXT_PUBLIC_MINIO_URL: ${NUXT_PUBLIC_MINIO_URL}
+<% endif %>
+<% if active_cms or active_auth %>
+      POSTGRES_SERVER: ${POSTGRES_SERVER}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_PORT: ${POSTGRES_PORT}
+      PAYLOAD_DATABASE_URL: ${PAYLOAD_DATABASE_URL}
+<% endif %>
+<% if active_cms %>
+      PAYLOAD_SECRET: ${PAYLOAD_SECRET}
+<% endif %>
+<% if active_auth %>
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+<% if active_auth_google %>
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
+<% endif %>
+<% endif %>
+<% if active_silo %>
+      MINIO_ENDPOINT: "http://silo:9000"
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
+      MINIO_BUCKET: ${MINIO_BUCKET}
+<% endif %>
     ports:
       - "3000:3000"
     profiles: ["prod"]
+<% if active_backend or active_cms or active_auth %>
     depends_on:
 <% if active_backend %>
       api:
@@ -112,6 +176,7 @@ services:
 <% if active_cms or active_auth %>
       postgres:
         condition: service_healthy
+<% endif %>
 <% endif %>
     networks: [ << project_name >> ]
 <% endif %>
@@ -123,7 +188,16 @@ services:
       dockerfile: apps/admin/Dockerfile
       target: production
     container_name: << project_name >>_admin
-    env_file: .env
+    environment:
+      NODE_ENV: production
+      PAYLOAD_DATABASE_URL: ${PAYLOAD_DATABASE_URL}
+      PAYLOAD_SECRET: ${PAYLOAD_SECRET}
+<% if active_silo %>
+      MINIO_ENDPOINT: "http://silo:9000"
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
+      MINIO_BUCKET: ${MINIO_BUCKET}
+<% endif %>
     ports:
       - "3002:3000"
     profiles: ["prod"]
@@ -133,12 +207,14 @@ services:
     networks: [ << project_name >> ]
 <% endif %>
 
+<% if active_backend or active_cms or active_auth or active_silo %>
 volumes:
 <% if active_backend or active_cms or active_auth %>
   << project_name >>_postgres_data:
 <% endif %>
 <% if active_silo %>
   << project_name >>_silo_data:
+<% endif %>
 <% endif %>
 
 networks:
