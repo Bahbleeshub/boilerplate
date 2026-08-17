@@ -1,3 +1,12 @@
+# =============================================================================
+# Phase: Lint — reusable workflow (appele via `workflow_call`, jamais
+# declenche seul) : voir _phase-build.yml.jinja pour le detail de cette
+# architecture en etoile (hub ci-deploy.yml -> spokes _phase-*.yml.jinja).
+# Les deux jobs ci-dessous n'ont pas de `needs:` entre eux : ils tournent
+# donc EN PARALLELE (pas d'ordre garanti), chacun uniquement si l'app
+# correspondante existe dans le projet genere.
+# =============================================================================
+
 name: "Phase: Lint"
 
 on:
@@ -16,6 +25,10 @@ jobs:
           cache-dependency-glob: apps/api/uv.lock
       - run: uv sync --dev
         working-directory: apps/api
+      # Ruff = linter + formatter Python (remplace flake8/black/isort a lui
+      # seul). "check" verifie les regles de style/erreurs, "format --check"
+      # verifie l'indentation/espacement sans rien modifier (mode lecture
+      # seule adapte a la CI — la version dev locale peut reformater).
       - run: uv run ruff check .
         working-directory: apps/api
       - run: uv run ruff format --check .

@@ -6,6 +6,8 @@
 
 FROM python:3.12-slim AS base
 
+# Tous les fichiers copies/commandes lancees ensuite dans cette image
+# s'executent depuis /app (cree automatiquement s'il n'existe pas).
 WORKDIR /app
 
 # Logs immediatement visibles dans `docker logs`/Dokploy (sans ca, stdout est
@@ -15,24 +17,37 @@ ENV PYTHONUNBUFFERED=1
 # curl necessaire pour le healthcheck Docker (python:3.12-slim ne l'inclut pas)
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 
+# Recupere directement le binaire "uv" (gestionnaire de paquets Python) depuis
+# son image officielle, plutot que de l'installer via pip - plus rapide.
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
 ENV UV_COMPILE_BYTECODE=0
 ENV UV_LINK_MODE=copy
+# Permet d'appeler directement les commandes installees par uv (ex. "fastapi")
+# sans prefixer par "uv run".
 ENV PATH="/app/.venv/bin:$PATH"
 
+# Copie UNIQUEMENT les fichiers de dependances avant le reste du code : tant
+# que pyproject.toml/uv.lock ne changent pas, Docker reutilise le cache de
+# cette etape et evite de reinstaller les dependances a chaque build.
 COPY pyproject.toml uv.lock* ./
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --no-dev
 
+# Copie le reste du code source (apres les dependances, pour le cache ci-dessus).
 COPY . .
 
 # Stage dev : hot-reload via `fastapi dev`, inclut les dev-dependencies
+# "uv sync" (sans --no-dev) installe en plus pytest/ruff/etc. sur la base deja
+# preparee par le stage "base" ci-dessus.
 FROM base AS dev
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync
 CMD ["uv", "run", "fastapi", "dev", "app/main.py", "--host", "0.0.0.0", "--port", "8000"]
 
 # Stage prod : image legere pour deploiement Dokploy
+# Repart directement de "base" (sans les dev-dependencies) - "fastapi run"
+# (au lieu de "fastapi dev") demarre en mode production, sans rechargement
+# automatique du code.
 FROM base AS prod
 CMD ["uv", "run", "fastapi", "run", "app/main.py", "--host", "0.0.0.0", "--port", "8000"]

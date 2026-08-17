@@ -3,6 +3,9 @@
 # Multi-stage : build (deps + compilation) -> production (leger)
 # =============================================================================
 
+# Stage "build" : copier seulement les manifests avant le code source permet
+# a Docker de reutiliser le cache de "bun install" tant que les dependances
+# n'ont pas change, meme si le code applicatif change souvent.
 FROM oven/bun:1 AS build
 WORKDIR /app
 
@@ -11,8 +14,11 @@ COPY package.json bun.lock* ./
 RUN bun install --frozen-lockfile --ignore-scripts
 
 COPY . .
+# Nuxt/Nitro compile tout (SSR + assets) dans le dossier .output, autonome
 RUN bun --bun run build
 
+# Stage "production" : image finale minimale — ne contient ni le code source,
+# ni node_modules, ni les devDependencies, seulement le resultat compile.
 FROM oven/bun:1 AS production
 WORKDIR /app
 
@@ -20,4 +26,5 @@ COPY --from=build /app/.output /app
 
 EXPOSE 3000/tcp
 
+# .output/server/index.mjs est le serveur Nitro autonome (deps deja bundlees)
 ENTRYPOINT ["bun", "--bun", "run", "/app/server/index.mjs"]

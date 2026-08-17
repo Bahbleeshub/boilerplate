@@ -17,9 +17,17 @@ jobs:
   deploy:
     name: Deploy ${{ matrix.service }}
     runs-on: ubuntu-latest
+    # "environment: production" active les regles de protection GitHub
+    # (approbation manuelle, secrets scoped a cet environnement) si elles
+    # sont configurees dans les parametres du repo — rien d'automatique ici,
+    # juste le point d'accroche.
     environment: production
     strategy:
       matrix:
+        # `app_id_secret` ne contient pas l'ID lui-meme mais le NOM du
+        # secret GitHub a lire (ex. "DOKPLOY_API_APP_ID") — utilise plus bas
+        # via `secrets[matrix.app_id_secret]`, une indirection qui permet de
+        # reutiliser les memes steps pour les 3 services au lieu de les dupliquer.
         include:
 <% if active_backend %>
           - service: API
@@ -33,14 +41,25 @@ jobs:
           - service: Admin
             app_id_secret: DOKPLOY_ADMIN_APP_ID
 <% endif %>
+      # max-parallel: 1 = les services se deploient un par un, jamais
+      # simultanement (evite de saturer le VPS avec plusieurs deploiements
+      # concurrents et rend les logs plus faciles a suivre en cas de probleme).
       max-parallel: 1
     steps:
+      # Rejoint le VPN prive (tailnet) de la plateforme : sans cette etape,
+      # le runner GitHub (sur internet public) ne pourrait pas joindre le
+      # serveur ni le dashboard Dokploy, tous deux fermes au public.
+      # tags: tag:ci identifie ce runner ephemere dans la console Tailscale.
       - name: Connect to Tailscale
         uses: tailscale/github-action@v4
         with:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
           oauth-secret: ${{ secrets.TS_OAUTH_CLIENT_SECRET }}
           tags: tag:ci
+      # Une fois sur le tailnet, on SSH sur le VPS pour appeler l'API
+      # Dokploy en localhost (jamais exposee publiquement). Le `curl -w
+      # "%{http_code}"` recupere uniquement le code HTTP de la reponse (pas
+      # le corps), compare ensuite a "200" pour decider si le job echoue.
       - name: Deploy ${{ matrix.service }} via Dokploy
         uses: appleboy/ssh-action@master
         with:

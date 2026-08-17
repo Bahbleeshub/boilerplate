@@ -34,6 +34,9 @@ export const auth = betterAuth({
 
     // Google OAuth — activé par le toggle active_auth_google (les credentials
     // sont alors obligatoires dans .env, validés par env.ts)
+    // Le bloc conditionnel juste en dessous est du Jinja (moteur de template
+    // Copier) : si active_auth_google=false lors de la génération du projet,
+    // ces lignes sont simplement absentes du fichier final, pas commentées.
     socialProviders: {
 <% if active_auth_google %>
         google: {

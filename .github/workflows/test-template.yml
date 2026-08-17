@@ -28,6 +28,11 @@ jobs:
     name: Generate (${{ matrix.name }}) & Build
     runs-on: ubuntu-latest
     strategy:
+      # Chaque entree ci-dessous est une combinaison COMPLETE de toggles :
+      # le job tourne une fois par entree (en parallele), genere un projet
+      # avec exactement ces reponses, puis verifie/construit ce projet-la.
+      # Objectif : couvrir les combinaisons les plus representatives, pas
+      # tester chaque toggle isolement.
       matrix:
         include:
           - name: default
@@ -118,6 +123,9 @@ jobs:
             exit 1
           fi
 
+      # Verifie que le rendu Jinja a vraiment respecte les toggles (pas
+      # seulement que `copier copy` n'a pas plante) : une app censee etre
+      # absente ne doit litteralement pas exister sur le disque genere.
       - name: Verify apps are generated per toggles
         run: |
           if [[ "${{ matrix.active_backend }}" == "true" ]]; then
@@ -142,6 +150,10 @@ jobs:
             test ! -e /tmp/generated/apps/web/server/utils/auth.ts
           fi
 
+      # target: dev (et non "production" comme pour web/admin plus bas) :
+      # verifie specifiquement que le stage de developpement du Dockerfile
+      # api (utilise au quotidien par les devs) fonctionne aussi, pas
+      # seulement le stage de prod deploye par _phase-build.yml.jinja.
       - name: Build api image
         if: matrix.active_backend
         run: docker build --target dev -t test-project-api /tmp/generated/apps/api

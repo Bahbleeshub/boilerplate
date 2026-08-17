@@ -7,11 +7,28 @@
 #   admin     <- active_cms
 # Dev : docker compose up -> les services actifs (web/admin tournent en local via `bun run dev`)
 # Prod locale (verification build) : docker compose --profile prod up --build
+#
+# Variables d'environnement : chaque service liste EXPLICITEMENT les variables
+# dont il a besoin (environment:), au lieu d'un `env_file: .env` global qui
+# injecterait TOUT le .env dans TOUS les containers. Deux raisons :
+#   1. Un service ne doit voir que ce qui le concerne (principe de moindre
+#      privilege, plus simple a auditer).
+#   2. Bug vecu : `env_file: .env` sur admin/web laissait passer un NODE_ENV
+#      du .env pense pour le dev local (hors Docker) - qui ecrasait alors le
+#      NODE_ENV=production attendu par ces containers et desactivait
+#      silencieusement `prodMigrations` de Payload (voir plus bas).
+# Compose lit quand meme `.env` a la racine automatiquement pour resoudre les
+# `${VAR}` utilises ci-dessous - ce n'est PAS le meme mecanisme que `env_file:`
+# (qui copie toutes les variables dans le container), donc rien n'est perdu.
 # =============================================================================
 
 services:
 <% if active_backend or active_cms or active_auth %>
   postgres:
+    # v18 : le layout de repertoire de donnees a change (voir le volume plus
+    # bas, /var/lib/postgresql et non plus .../data) - image Docker officielle
+    # postgres refuse de demarrer si elle detecte un volume v17 a l'ancien
+    # chemin, pour eviter de corrompre des donnees existantes.
     image: postgres:18
     container_name: << project_name >>_postgres
     environment:
@@ -40,6 +57,9 @@ services:
     image: pgsty/silo:latest
     container_name: << project_name >>_silo
     environment:
+      # Silo/MinIO attend MINIO_ROOT_USER/PASSWORD (pas MINIO_ACCESS_KEY/
+      # SECRET_KEY, qui sont les noms utilises cote client S3 par Payload -
+      # meme paire de valeurs, deux noms de variable different selon le role).
       MINIO_ROOT_USER: ${MINIO_ACCESS_KEY}
       MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY}
     command: server /data --console-address ":9001"
@@ -62,6 +82,9 @@ services:
     build:
       context: ./apps/api
       dockerfile: Dockerfile
+      # target: dev -> hot-reload actif (voir apps/api/Dockerfile.jinja).
+      # Ce service tourne toujours en dev ici, meme sous `--profile prod` :
+      # seuls web/admin ont un vrai stage "production" separe plus bas.
       target: dev
     container_name: << project_name >>_api
     environment:
@@ -72,6 +95,9 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
 <% if active_auth and active_frontend %>
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      # Adresse interne Docker (nom du service "web", pas localhost) : l'API
+      # verifie les sessions BetterAuth en interrogeant ce endpoint JWKS
+      # expose par apps/web, sans jamais toucher a la base BetterAuth.
       NUXT_JWKS_URL: "http://web:3000/api/auth/jwks"
 <% endif %>
 <% if active_mail %>
@@ -92,6 +118,10 @@ services:
       STRIPE_PLATFORM_FEE_PERCENT: ${STRIPE_PLATFORM_FEE_PERCENT}
 <% endif %>
 <% if active_silo %>
+      # "http://silo:9000" est ecrit en dur (pas ${MINIO_ENDPOINT}) : c'est
+      # l'adresse RESEAU INTERNE Docker (nom du service ci-dessus), fixe pour
+      # ce fichier compose - contrairement aux credentials, elle n'a pas de
+      # raison de changer via .env dans ce contexte.
       MINIO_ENDPOINT: "http://silo:9000"
       MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
       MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
@@ -100,6 +130,8 @@ services:
     ports:
       - "8000:8000"
     develop:
+      # `docker compose watch` : synchronise le code source en direct dans le
+      # container sans rebuild complet (voir Dockerfile pour le hot-reload).
       watch:
         - action: sync
           path: ./apps/api
@@ -128,9 +160,22 @@ services:
     build:
       context: ./apps/web
       dockerfile: Dockerfile
+      # Stage "production" : build fige (nuxt build), pas de hot-reload. En
+      # dev courant, web tourne plutot en local via `bun run dev` (voir
+      # commentaire d'en-tete du fichier) - ce service Docker ne sert qu'a
+      # verifier le build de prod localement (`--profile prod`).
       target: production
     container_name: << project_name >>_web
     environment:
+      # Valeur figee en dur, jamais lue depuis .env : ce container tourne
+      # toujours le build de production (stage "production" ci-dessus), donc
+      # NODE_ENV doit toujours valoir litteralement "production" - entre
+      # autres, c'est cette valeur exacte qui active `prodMigrations` de
+      # Payload au demarrage (voir apps/web/payload.config.ts.jinja). Si ce
+      # NODE_ENV venait du .env partage (via env_file), une valeur "development"
+      # mise la pour un usage local hors Docker desactiverait silencieusement
+      # les migrations automatiques ici - piege deja rencontre, d'ou le choix
+      # explicite.
       NODE_ENV: production
 <% if active_backend %>
       NUXT_API_URL: "http://api:8000"
@@ -166,8 +211,16 @@ services:
 <% endif %>
     ports:
       - "3000:3000"
+    # "prod" : web ne demarre PAS avec un simple `docker compose up` (voir
+    # commentaire d'en-tete) - il faut explicitement `--profile prod`. Meme
+    # chose pour admin plus bas.
     profiles: ["prod"]
 <% if active_backend or active_cms or active_auth %>
+    # Cette cle `depends_on:` entiere est conditionnee : si ni backend ni
+    # CMS/auth ne sont actifs, web n'a litteralement aucune dependance a
+    # declarer - une cle `depends_on:` vide serait un YAML invalide pour
+    # Compose ("depends_on must be a list"), d'ou le fait de sauter la cle
+    # elle-meme plutot que de la laisser vide.
     depends_on:
 <% if active_backend %>
       api:
@@ -189,6 +242,8 @@ services:
       target: production
     container_name: << project_name >>_admin
     environment:
+      # Meme raisonnement que pour web ci-dessus : NODE_ENV=production figee
+      # en dur pour que `prodMigrations` s'active correctement au boot.
       NODE_ENV: production
       PAYLOAD_DATABASE_URL: ${PAYLOAD_DATABASE_URL}
       PAYLOAD_SECRET: ${PAYLOAD_SECRET}
@@ -216,6 +271,9 @@ volumes:
   << project_name >>_silo_data:
 <% endif %>
 <% endif %>
+# Meme piege que pour `depends_on:` plus haut : la cle `volumes:` elle-meme
+# est conditionnee, pour ne jamais se retrouver vide (YAML invalide) quand
+# ni Postgres ni Silo ne sont necessaires.
 
 networks:
   << project_name >>:

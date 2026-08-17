@@ -1,3 +1,15 @@
+# =============================================================================
+# Phase: Unit Tests — reusable workflow (voir _phase-build.yml.jinja pour le
+# detail de l'architecture en etoile hub/spokes). Comme pour la phase Lint,
+# les deux jobs tournent en parallele (pas de `needs:` entre eux).
+# Les variables d'environnement ci-dessous sont conditionnelles sur les
+# memes toggles que le reste du template : un test unitaire backend ne
+# recoit les identifiants Silo/SMTP/Shippo/Stripe/BetterAuth que si le
+# module correspondant a ete genere (sinon le code qui les lirait n'existe
+# meme pas). Ce sont des valeurs FICTIVES ("test", "changeme...") propres a
+# la CI, jamais de vrais secrets.
+# =============================================================================
+
 name: "Phase: Unit Tests"
 
 on:
@@ -16,9 +28,14 @@ jobs:
           cache-dependency-glob: apps/api/uv.lock
       - run: uv sync --dev
         working-directory: apps/api
+      # tests/unit/ = tests rapides, sans dependance externe (pas de vraie
+      # base Postgres ici — a la difference de la phase Integration).
       - name: Run unit tests
         run: uv run pytest tests/unit/ -q --tb=short
         working-directory: apps/api
+        # Blocs conditionnels par toggle : meme logique que dans
+        # _phase-integration.yml.jinja (variables fictives, presentes
+        # uniquement si le module correspondant a ete genere).
         env:
           POSTGRES_SERVER: localhost
           POSTGRES_PORT: "5432"
@@ -61,6 +78,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
+      # Cache les dependances bun entre runs (cle basee sur le hash du
+      # lockfile : si bun.lock change, la cle change et le cache est
+      # reconstruit — sinon un ancien cache serait reutilise a tort).
       - name: Cache bun dependencies
         uses: actions/cache@v4
         with:

@@ -1,3 +1,8 @@
+# Ce fichier definit TOUTES les variables d'environnement attendues par le
+# backend. Chaque champ ci-dessous sans valeur par defaut est OBLIGATOIRE :
+# si une variable manque dans .env, l'app refuse de demarrer (voir
+# get_settings() appele au demarrage dans main.py.jinja) plutot que de
+# planter plus tard au premier usage.
 from functools import lru_cache
 
 from pydantic import PostgresDsn, computed_field
@@ -8,18 +13,24 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",
         extra="ignore",  # ignore vars Docker injectees (PATH, HOSTNAME, etc.)
-        env_ignore_empty=True,
-        case_sensitive=False,
+        env_ignore_empty=True,  # une variable presente mais vide compte comme absente
+        case_sensitive=False,  # POSTGRES_USER et postgres_user sont equivalents
     )
 
     # DB — variables individuelles (Docker Compose, service Postgres partage, voir
     # docs/postgres-provisioning.md du repo infra)
+    # Ces champs sont toujours presents (aucun bloc conditionnel Jinja autour)
+    # car Postgres est genere des qu'un consommateur (FastAPI ici) est actif -
+    # voir copier.yml.
     POSTGRES_USER: str
     POSTGRES_PASSWORD: str
-    POSTGRES_SERVER: str
+    POSTGRES_SERVER: str  # nom d'hote du service Postgres (ex. "db" en Docker Compose)
     POSTGRES_PORT: int = 5432
     POSTGRES_DB: str
 
+    # Recompose les 5 variables ci-dessus en une seule URL de connexion utilisable
+    # par SQLAlchemy/asyncpg. "computed_field" = calcule a la volee, pas stocke en
+    # tant que variable d'env - on garde donc un seul jeu de vars dans .env.
     @computed_field
     @property
     def SQLALCHEMY_DATABASE_URI(self) -> PostgresDsn:
@@ -33,6 +44,8 @@ class Settings(BaseSettings):
         )
 <% if active_auth and active_frontend %>
 
+    # Bloc actif seulement si active_auth ET active_frontend : BetterAuth (qui
+    # emet les JWT) vit dans apps/web, donc inutile ici si le frontend est absent.
     # Auth — verification JWT cote apps/api via JWKS (cote apps/web) :
     # "zero DB, zero reseau" vers BetterAuth lui-meme
     BETTER_AUTH_SECRET: str
@@ -40,30 +53,38 @@ class Settings(BaseSettings):
 <% endif %>
 <% if active_mail %>
 
+    # Bloc actif seulement si le toggle active_mail est coche a la generation :
+    # ce fichier entier (mail.py) est exclu du projet si active_mail=false, ces
+    # variables ne seraient donc utilisees par personne.
     # SMTP2GO — envoi d'emails transactionnels (client aiosmtplib, STARTTLS :587)
     SMTP2GO_HOST: str
     SMTP2GO_PORT: int = 587
     SMTP2GO_USER: str
     SMTP2GO_PASSWORD: str
-    SMTP_FROM: str
+    SMTP_FROM: str  # adresse expediteur par defaut des emails envoyes
 <% endif %>
 <% if active_shipping %>
 
+    # Bloc actif seulement si active_shipping (besoin marketplace specifique,
+    # desactive par defaut - voir copier.yml).
     # Shippo — expeditions (SDK officiel, cle API + secret webhook)
     SHIPPO_API_KEY: str
-    SHIPPO_WEBHOOK_SECRET: str
+    SHIPPO_WEBHOOK_SECRET: str  # verifie l'authenticite des webhooks Shippo entrants
 <% endif %>
 <% if active_payment %>
 
+    # Bloc actif seulement si active_payment (besoin marketplace specifique,
+    # desactive par defaut - voir copier.yml).
     # Stripe — paiements (SDK officiel ; la cle publiee ne sert qu'au
     # frontend, elle est conservee ici pour un .env unique)
-    STRIPE_SECRET_KEY: str
-    STRIPE_PUBLISHABLE_KEY: str
-    STRIPE_WEBHOOK_SECRET: str
-    STRIPE_PLATFORM_FEE_PERCENT: float
+    STRIPE_SECRET_KEY: str  # cle privee, ne doit jamais etre exposee cote client
+    STRIPE_PUBLISHABLE_KEY: str  # cle publique, utilisee par le frontend
+    STRIPE_WEBHOOK_SECRET: str  # verifie l'authenticite des webhooks Stripe entrants
+    STRIPE_PLATFORM_FEE_PERCENT: float  # commission prelevee sur chaque transaction
 <% endif %>
 <% if active_silo %>
 
+    # Bloc actif seulement si active_silo (stockage fichiers active).
     # Silo (stockage S3-compatible, voir docs/silo-provisioning.md du repo infra)
     # Note : Silo est un fork drop-in de MinIO et en preserve les variables
     # d'environnement MINIO_* a l'identique - ce n'est pas un oubli de renommage.
@@ -77,4 +98,7 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     """Cached — .env lu une fois au demarrage. Tests: get_settings.cache_clear()."""
+    # lru_cache transforme cette fonction en singleton : le premier appel lit
+    # et valide .env, tous les appels suivants renvoient le meme objet en
+    # memoire sans relire le fichier (evite de re-parser .env a chaque requete).
     return Settings()

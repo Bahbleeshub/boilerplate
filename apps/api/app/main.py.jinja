@@ -1,3 +1,5 @@
+# Point d'entree de l'application FastAPI - c'est ce fichier que Docker
+# lance au demarrage (voir Dockerfile.jinja : "fastapi run app/main.py").
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -5,6 +7,8 @@ from fastapi import FastAPI
 from app.core.config import get_settings
 
 
+# "lifespan" = code execute une seule fois au demarrage (avant "yield") et
+# une seule fois a l'arret (apres "yield", ici vide car rien a nettoyer).
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Valide toutes les env vars au demarrage - plante immediatement si une variable manque
@@ -12,6 +16,8 @@ async def lifespan(app: FastAPI):
     yield
 
 
+# "<< project_name >>" est remplace par Copier a la generation du projet par
+# la valeur repondue a la question project_name (voir copier.yml).
 app = FastAPI(title="<< project_name >> API", version="0.1.0", lifespan=lifespan)
 
 

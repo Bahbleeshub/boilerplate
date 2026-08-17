@@ -18,15 +18,24 @@ import { s3Storage } from "@payloadcms/storage-s3";
 import { buildConfig } from "payload";
 import sharp from "sharp";
 import { Media } from "./payload/collections/media";
+// Genere par `payload migrate:create` (voir apps/web/payload/migrations/) -
+// commit vide au depart (aucune migration encore ecrite), regenere a chaque
+// nouvelle migration. Consomme plus bas par `prodMigrations`.
 import { migrations } from "./payload/migrations";
 import env from "./server/utils/env";
 
 export default buildConfig({
+    // Le panel d'admin (UI) est servi par l'app apps/admin a la place -
+    // cette instance-ci ne sert que d'API/DB backend pour Nuxt.
     admin: { disable: true },
     editor: lexicalEditor({}),
     collections: [Media],
     sharp,
 <% if active_silo %>
+    // Auto-provisioning : cree le bucket Silo/S3 au demarrage s'il n'existe
+    // pas deja (idempotent via le try/catch HeadBucket). Evite une etape
+    // manuelle de setup infra a chaque nouvel environnement (local, staging,
+    // prod) - le bucket se cree tout seul au premier boot.
     onInit: async () => {
         const bucket = env.MINIO_BUCKET;
         const client = new S3Client({
@@ -67,8 +76,33 @@ export default buildConfig({
         pool: {
             connectionString: env.PAYLOAD_DATABASE_URL,
         },
+        // Toutes les tables Payload vivent dans le schema Postgres "payload"
+        // (pas "public"), pour cohabiter proprement avec d'autres schemas
+        // (ex: BetterAuth utilise "public" - voir active_auth).
         schemaName: "payload",
+        // Dossier des fichiers de migration generes par `payload migrate:create`.
+        // Utilise par la CLI (migrate/migrate:create/migrate:status) ET par
+        // Payload lui-meme pour retrouver ce dossier au demarrage.
         migrationDir: "./payload/migrations",
+        // Execute automatiquement les migrations en attente au demarrage,
+        // MAIS seulement quand NODE_ENV vaut exactement "production" (voir
+        // docker-compose.yml.jinja, service web, pour ou cette valeur est
+        // fixee). En dev (NODE_ENV != production), Payload utilise plutot un
+        // "push" automatique du schema (pas besoin de migrations explicites
+        // en local). C'est ce mecanisme qui permet a un simple redemarrage
+        // de container (local, CI/CD, Dokploy...) de mettre a jour le schema
+        // Postgres tout seul, sans commande manuelle, des qu'une nouvelle
+        // migration est committee dans apps/web/payload/migrations/.
+        //
+        // Piege connu (bug Payload confirme en lisant leur code source) : la
+        // toute premiere migration generee ne contient jamais de
+        // `CREATE SCHEMA IF NOT EXISTS "payload"` (Payload suppose a tort que
+        // le schema existe deja lors du calcul du diff). Sur une base neuve,
+        // il faut ajouter cette ligne a la main dans le PREMIER fichier de
+        // migration genere, avant de le committer (Payload documente
+        // lui-meme qu'il est normal de relire/corriger une migration
+        // generee avant de la committer). Les migrations suivantes n'en ont
+        // plus besoin, le schema existant deja a partir de la premiere.
         prodMigrations: migrations,
     }),
 <% if active_silo %>

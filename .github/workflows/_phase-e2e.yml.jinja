@@ -1,3 +1,12 @@
+# =============================================================================
+# Phase: E2E Tests — reusable workflow (voir _phase-build.yml.jinja pour le
+# detail de l'architecture en etoile hub/spokes). "E2E" = end-to-end : au
+# lieu de tester des fonctions isolees, ce job construit vraiment le site,
+# le demarre, puis simule un navigateur qui clique dessus (via Playwright) —
+# c'est le test le plus proche de l'experience utilisateur reelle, donc
+# aussi le plus lent, place en derniere position avant le build Docker.
+# =============================================================================
+
 name: "Phase: E2E Tests"
 
 on:
@@ -23,9 +32,17 @@ jobs:
           restore-keys: bun-web-
       - run: bun install --frozen-lockfile
         working-directory: apps/web
+      # Playwright pilote un vrai navigateur (Chromium ici) : il faut donc
+      # l'installer separement du reste des dependances bun.
       - name: Install Playwright browsers
         run: bunx playwright install --with-deps chromium
         working-directory: apps/web
+      # Ce build Nuxt utilise une base Postgres/URLs FICTIVES car aucun
+      # service `postgres:`/`silo:` n'est demarre dans cette phase (a la
+      # difference de _phase-integration.yml.jinja) : ces valeurs servent
+      # uniquement a satisfaire la validation de config au build, le site
+      # tourne ensuite en local sans vraie base derriere (les pages testees
+      # par Playwright ne dependent pas de donnees reelles).
       - name: Build Nuxt app
         run: bun run build
         working-directory: apps/web
@@ -48,9 +65,14 @@ jobs:
           GOOGLE_CLIENT_ID: "e2e-google-client-id"
           GOOGLE_CLIENT_SECRET: "e2e-google-client-secret"
 <% endif %>
+      # `&` lance le serveur en arriere-plan pour ne pas bloquer le step
+      # (sinon la commande suivante ne s'executerait jamais).
       - name: Start Nuxt preview server
         run: bun run preview &
         working-directory: apps/web
+      # Boucle d'attente active : le serveur qui vient de demarrer met un
+      # instant a repondre, curl -sf echoue tant que le port n'est pas pret.
+      # timeout 60 = abandon (et echec du job) si ca depasse 60 secondes.
       - name: Wait for Nuxt to be ready
         run: timeout 60 bash -c 'until curl -sf http://localhost:3000; do sleep 2; done'
       - name: Run Playwright E2E tests
@@ -59,6 +81,10 @@ jobs:
         env:
           BASE_URL: "http://localhost:3000"
           CI: "true"
+      # `if: always()` = ce step s'execute meme si les tests au-dessus ont
+      # echoue : sans ca, on perdrait justement le rapport qui explique
+      # pourquoi ca a echoue. retention-days limite le stockage GitHub a
+      # 7 jours pour ce rapport (pas garde indefiniment).
       - name: Upload Playwright report
         uses: actions/upload-artifact@v4
         if: always()

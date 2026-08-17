@@ -1,11 +1,24 @@
+# =============================================================================
+# Frontend CI — comme backend-ci.yml.jinja : tourne sur chaque pull request
+# qui touche apps/web, pour un retour rapide avant merge (independant du
+# pipeline complet ci-deploy.yml.jinja qui ne tourne que sur push a main).
+# Plus court que backend-ci.yml.jinja car Nuxt n'a pas de "tests
+# d'integration" contre une vraie base de donnees dans ce template — juste
+# lint puis tests unitaires.
+# =============================================================================
+
 name: Frontend CI
 
 on:
   pull_request:
+    # Ne se declenche que si un fichier de apps/web a change dans la PR
+    # (evite de lancer ce job pour une PR qui ne touche que le backend).
     paths:
       - "apps/web/**"
       - ".github/workflows/frontend-ci.yml"
 
+# Annule le run precedent de la meme PR si un nouveau commit est pousse :
+# inutile de finir de tester du code deja remplace.
 concurrency:
   group: frontend-ci-${{ github.ref }}
   cancel-in-progress: true
@@ -34,6 +47,8 @@ jobs:
   unit-tests:
     name: Unit Tests
     runs-on: ubuntu-latest
+    # Attend que le lint reussisse d'abord (echec rapide avant de lancer des
+    # tests plus longs).
     needs: lint
     steps:
       - uses: actions/checkout@v4

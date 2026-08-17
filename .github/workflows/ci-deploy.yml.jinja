@@ -1,13 +1,32 @@
+# =============================================================================
+# CI & Deploy — c'est le "hub" de l'architecture en etoile de ce projet : il
+# n'execute quasiment aucune logique lui-meme, il enchaine les 6 workflows
+# reutilisables _phase-*.yml (chacun documente dans son propre fichier)
+# via `uses: ./.github/workflows/_phase-xxx.yml` + `needs:`. `needs:` cree
+# une dependance stricte : un job n'est lance QUE si celui liste dans
+# `needs` a reussi, et attend qu'il soit termine — c'est ce qui transforme
+# 6 workflows independants en un vrai pipeline sequentiel (lint -> tests
+# unitaires -> integration -> e2e -> build -> deploy), chaque etape
+# bloquant la suivante en cas d'echec.
+# =============================================================================
+
 name: CI & Deploy
 
 on:
   push:
     branches: [main]
 
+# Un seul run "ci-deploy" a la fois par branche (`group:` inclut la
+# branche) : cancel-in-progress: false signifie qu'un nouveau push ne tue
+# PAS un deploiement deja en cours (contrairement aux workflows de PR
+# ci-dessous, qui eux annulent l'ancien run) - on ne veut jamais interrompre
+# un deploiement en plein milieu.
 concurrency:
   group: ci-deploy-${{ github.ref }}
   cancel-in-progress: false
 
+# Permissions par defaut du GITHUB_TOKEN pour tous les jobs de ce workflow :
+# lecture du code + ecriture sur ghcr.io (necessaire a la phase Build).
 permissions:
   contents: read
   packages: write
@@ -30,18 +49,30 @@ jobs:
   e2e:
     name: "Phase 4: E2E Tests"
     # Sans backend, la phase integration est un job skip : l'e2e ne l'attend pas
-    needs: <% if active_backend %>integration<% else %>unit-tests<% endif %>
+    #
+    # Le "+" juste avant "%>" dans les deux endif ci-dessous et plus bas est
+    # important : "trim_blocks" (voir copier.yml, _envops) supprime par
+    # defaut le saut de ligne qui suit CHAQUE balise Jinja, meme quand elle
+    # n'est pas seule sur sa ligne comme ici (needs: ... sur une seule ligne).
+    # Sans le "+", la ligne "uses:" suivante se retrouve collee a la fin de
+    # "needs:" - YAML invalide. "+" restaure explicitement ce saut de ligne
+    # pour cette balise precise.
+    needs: <% if active_backend %>integration<% else %>unit-tests<% endif +%>
     uses: ./.github/workflows/_phase-e2e.yml
 
   build:
     name: "Phase 5: Docker Build"
     # Sans frontend, la phase e2e est un job skip : le build ne l'attend pas
-    needs: <% if active_frontend %>e2e<% else %>integration<% endif %>
+    needs: <% if active_frontend %>e2e<% else %>integration<% endif +%>
     uses: ./.github/workflows/_phase-build.yml
+    # `secrets: inherit` transmet TOUS les secrets de ce repo au workflow
+    # appele, sans avoir a les lister un par un (necessaire ici car
+    # _phase-build.yml.jinja utilise GITHUB_TOKEN pour pousser sur ghcr.io).
     secrets: inherit
 
   deploy:
     name: "Phase 6: Deploy"
     needs: build
     uses: ./.github/workflows/_phase-deploy.yml
+    # Idem : _phase-deploy.yml.jinja a besoin des secrets Tailscale/VPS/Dokploy.
     secrets: inherit

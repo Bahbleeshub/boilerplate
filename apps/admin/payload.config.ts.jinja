@@ -20,6 +20,13 @@ import {
 <% endif %>
 import sharp from "sharp";
 import { Media } from "@web-payload/collections/media";
+// Meme fichier de migrations que apps/web (via l'alias @web-payload, resolu
+// par webpack a l'execution - ca marche ici car c'est Next.js qui charge ce
+// fichier, pas la CLI Payload en standalone). Necessaire car admin gere sa
+// PROPRE instance Payload (son propre cycle connect()), independante de
+// celle de apps/web, meme si les deux pointent vers la meme base : sans son
+// propre `prodMigrations`, admin planterait au premier acces si jamais il
+// demarre/recoit une requete avant que web n'ait eu l'occasion de migrer.
 import { migrations } from "@web-payload/migrations";
 
 export default buildConfig({
@@ -27,6 +34,10 @@ export default buildConfig({
     collections: [Media],
     sharp,
 <% if active_silo %>
+    // Auto-provisioning : cree le bucket Silo/S3 au demarrage s'il n'existe
+    // pas deja (idempotent via le try/catch HeadBucket) - meme logique que
+    // dans apps/web/payload.config.ts.jinja (dedoublee ici car chaque
+    // instance Payload initialise independamment).
     onInit: async () => {
         const bucket = process.env.MINIO_BUCKET ?? "silo-<< project_name >>";
         const client = new S3Client({
@@ -67,7 +78,19 @@ export default buildConfig({
         pool: {
             connectionString: process.env.PAYLOAD_DATABASE_URL,
         },
+        // Meme schema Postgres que apps/web ("payload", pas "public") -
+        // les deux instances Payload lisent/ecrivent exactement les memes
+        // tables, c'est la meme base de donnees vue par deux process
+        // differents.
         schemaName: "payload",
+        // Pas de `migrationDir` ici (contrairement a apps/web) : la CLI
+        // Payload (`payload migrate`, `migrate:create`...) ne fonctionne pas
+        // depuis ce dossier, car elle tourne en dehors du bundler webpack de
+        // Next.js et ne sait donc pas resoudre l'alias @web-payload utilise
+        // plus haut. Les migrations se generent et se relisent uniquement
+        // depuis apps/web - `prodMigrations` ci-dessous suffit pour que
+        // CETTE instance les applique quand meme au runtime (webpack, lui,
+        // resout l'alias sans probleme).
         prodMigrations: migrations,
     }),
 <% if active_silo %>

@@ -1,3 +1,12 @@
+<!--
+  Ce fichier est un GABARIT (README.md.jinja) : les portions entourees de
+  doubles chevrons plus loin dans ce fichier sont des variables Jinja,
+  remplacees par leurs vraies valeurs au moment ou quelqu'un lance
+  `copier copy` sur ce template. Le fichier qui atterrit reellement dans le
+  projet genere s'appelle README.md, sans plus aucune trace de cette syntaxe
+  de gabarit - uniquement du Markdown normal.
+-->
+
 # << project_name >>
 
 << project_description >>
@@ -22,18 +31,35 @@ Ce projet a ete genere avec les toggles suivants (reponses `copier.yml` du proje
 | `active_payment` (Stripe) | << active_payment and active_backend >> | client Stripe dans `apps/api` |
 | `active_silo` (S3) | << active_silo >> | bucket Silo/MinIO |
 
+Ces valeurs "true"/"false" sont figees au moment de la generation : pour en changer une (par exemple activer Stripe apres coup), il faut relancer `copier update` sur ce projet avec la nouvelle reponse, pas juste editer ce tableau a la main.
+"SSR/BFF" dans l'arborescence ci-dessous signifie que Nuxt rend les pages cote serveur (server-side rendering) et sert aussi de "Backend For Frontend" - un point d'entree qui parle a la fois au navigateur et a l'API/la base de donnees, sans exposer directement cette derniere.
+
 ```
 << project_name >>/
 ├── apps/
-<% if active_frontend %>%   ├── web/          — Nuxt 4, SSR/BFF<% if active_cms %> + Payload CMS<% endif %><% if active_auth %> + BetterAuth (auth) <% endif %>
-<% endif %><% if active_frontend and active_cms %>│   │   ├── payload.config.ts + payload/  — collections CMS (partagees avec apps/admin)
-<% endif %><% if active_frontend and active_auth %>│   │   ├── server/utils/auth.ts          — instance BetterAuth (pg.Pool)
-<% endif %><% if active_backend %>%   ├── api/          — FastAPI<% if active_mail %> + client SMTP<% endif %><% if active_shipping %> + client Shippo<% endif %><% if active_payment %> + client Stripe<% endif %>
-<% endif %><% if active_cms %>%   └── admin/        — Next.js, panel d'administration Payload
-<% endif %>│
-<% if active_backend or active_cms or active_auth %>└── PostgreSQL     — schema "public" (FastAPI/BetterAuth), schema "payload" (CMS)
-<% endif %><% if active_silo %>    + Silo (S3-compatible, fork drop-in MinIO)
-<% endif %>```
+<% if active_frontend %>
+%   ├── web/          — Nuxt 4, SSR/BFF<% if active_cms %> + Payload CMS<% endif %><% if active_auth %> + BetterAuth (auth)<% endif +%>
+<% endif %>
+<% if active_frontend and active_cms %>
+│   │   ├── payload.config.ts + payload/  — collections CMS (partagees avec apps/admin)
+<% endif %>
+<% if active_frontend and active_auth %>
+│   │   ├── server/utils/auth.ts          — instance BetterAuth (pg.Pool)
+<% endif %>
+<% if active_backend %>
+%   ├── api/          — FastAPI<% if active_mail %> + client SMTP<% endif %><% if active_shipping %> + client Shippo<% endif %><% if active_payment %> + client Stripe<% endif +%>
+<% endif %>
+<% if active_cms %>
+%   └── admin/        — Next.js, panel d'administration Payload
+<% endif %>
+│
+<% if active_backend or active_cms or active_auth %>
+└── PostgreSQL     — schema "public" (FastAPI/BetterAuth), schema "payload" (CMS)
+<% endif %>
+<% if active_silo %>
+    + Silo (S3-compatible, fork drop-in MinIO)
+<% endif %>
+```
 
 Les services deployables sont independants sur Dokploy, chacun avec sa propre image Docker et son propre workflow de deploiement (voir `.github/workflows/`).
 Les services absents de ce projet (toggles a false) ne sont ni generes ni deployes : inutile de les provisionner cote infra.

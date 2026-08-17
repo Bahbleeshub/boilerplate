@@ -40,6 +40,8 @@ dependencies = [
 <% endif %>
 ]
 
+# Dependances installees uniquement en dev/CI (jamais en prod, voir le stage
+# "prod" du Dockerfile qui lance "uv sync --no-dev").
 [dependency-groups]
 dev = [
   "pytest>=8",
@@ -49,6 +51,6 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-asyncio_mode = "auto"
-testpaths = ["tests"]
-addopts = "--tb=short"
+asyncio_mode = "auto"  # permet d'ecrire des tests "async def" sans decorateur special
+testpaths = ["tests"]  # dossier ou pytest cherche les tests
+addopts = "--tb=short"  # traceback raccourci en cas d'echec, plus lisible

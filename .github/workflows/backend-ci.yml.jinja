@@ -1,16 +1,34 @@
+# =============================================================================
+# Backend CI — distinct des workflows _phase-*.yml.jinja/ci-deploy.yml.jinja :
+# ceux-la tournent sur push vers `main` (pipeline complet jusqu'au deploy),
+# celui-ci tourne sur chaque PULL REQUEST qui touche apps/api, pour un
+# retour rapide au contributeur AVANT le merge, sans attendre ni declencher
+# de deploiement. Il duplique volontairement lint/unit/integration (memes
+# etapes que les phases correspondantes) mais scope uniquement a apps/api.
+# =============================================================================
+
 name: Backend CI
 
 on:
   pull_request:
+    # `paths:` = ce workflow ne se declenche QUE si un fichier liste ici a
+    # change dans la PR — une PR qui touche uniquement apps/web ne lance pas
+    # ce job inutilement (CI plus rapide, moins de runners consommes).
     paths:
       - "apps/api/**"
       - ".github/workflows/backend-ci.yml"
 
+# Si plusieurs commits sont pousses rapidement sur la meme PR, seul le run
+# le plus recent compte : cancel-in-progress: true tue les runs precedents
+# de ce meme groupe pour ne pas gaspiller de temps de calcul sur du code
+# deja obsolete.
 concurrency:
   group: backend-ci-${{ github.ref }}
   cancel-in-progress: true
 
 env:
+  # Alias reutilise dans `working-directory:` de chaque step ci-dessous —
+  # evite de repeter "apps/api" partout et centralise le chemin si jamais il change.
   WORKING_DIR: apps/api
 
 jobs:
@@ -33,6 +51,8 @@ jobs:
   unit-tests:
     name: Unit Tests
     runs-on: ubuntu-latest
+    # `needs: lint` = pas la peine de lancer des tests (plus lents) si le
+    # code ne respecte deja pas le style/lint — echec rapide, moins de minutes CI gaspillees.
     needs: lint
     steps:
       - uses: actions/checkout@v4
@@ -45,6 +65,9 @@ jobs:
       - name: Run unit tests
         run: uv run pytest tests/unit/ -q --tb=short
         working-directory: ${{ env.WORKING_DIR }}
+        # Blocs conditionnels par toggle : variables fictives propres a la
+        # CI, presentes uniquement si le module correspondant a ete genere
+        # (meme logique que _phase-unit-tests.yml.jinja).
         env:
           POSTGRES_SERVER: localhost
           POSTGRES_PORT: "5432"
@@ -83,6 +106,9 @@ jobs:
     name: Integration Tests
     runs-on: ubuntu-latest
     needs: unit-tests
+    # Conteneurs de services demarres avant les steps (Postgres, et Silo si
+    # actif) — meme mecanisme que _phase-integration.yml.jinja, voir ce
+    # fichier pour le detail du fonctionnement de `services:`.
     services:
       postgres:
         image: postgres:17

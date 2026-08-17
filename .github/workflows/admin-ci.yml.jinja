@@ -8,6 +8,10 @@ name: Admin CI
 
 on:
   pull_request:
+    # Se declenche aussi si les collections Payload (partagees avec
+    # apps/web) changent, pas seulement si apps/admin change : un changement
+    # de collection peut casser le build du panel admin sans toucher a un
+    # seul fichier sous apps/admin.
     paths:
       - "apps/admin/**"
       - "apps/web/payload/**"
@@ -32,6 +36,10 @@ jobs:
           restore-keys: bun-admin-
       - run: bun install --frozen-lockfile
         working-directory: apps/admin
+      # PAYLOAD_DATABASE_URL/PAYLOAD_SECRET sont des valeurs FICTIVES : ce
+      # build ne se connecte jamais vraiment a Postgres (aucun service
+      # `postgres:` demarre ici), elles servent juste a satisfaire la
+      # validation de config Payload au moment du build Next.js.
       - run: bun run build
         working-directory: apps/admin
         env:

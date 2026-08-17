@@ -1,3 +1,12 @@
+# =============================================================================
+# Phase: Integration Tests — reusable workflow (voir _phase-build.yml.jinja
+# pour le detail de l'architecture en etoile hub/spokes). A la difference de
+# la phase Unit Tests, celle-ci demarre de vrais conteneurs de services
+# (Postgres, et Silo si actif) via `services:` : GitHub Actions les lance en
+# arriere-plan avant les `steps:`, accessibles sur localhost comme s'ils
+# tournaient sur la meme machine que le runner.
+# =============================================================================
+
 name: "Phase: Integration Tests"
 
 on:
@@ -19,6 +28,9 @@ jobs:
           POSTGRES_PASSWORD: test
           POSTGRES_DB: test_<< project_name | replace("-", "_") >>
           POSTGRES_USER: test
+        # `options` configure un health-check : GitHub Actions attend que
+        # Postgres reponde "pret" avant de lancer les `steps:`, evitant les
+        # tests qui echouent juste parce que la base n'a pas fini de demarrer.
         options: >-
           --health-cmd pg_isready
           --health-interval 10s
@@ -26,6 +38,9 @@ jobs:
           --health-retries 5
         ports: ["5432:5432"]
 <% if active_silo %>
+      # Conteneur Silo (S3-compatible) uniquement si active_silo=true : sans
+      # ce toggle, aucun code de l'API ne parle a un stockage objet, donc pas
+      # besoin de le simuler ici.
       silo:
         image: pgsty/silo:latest
         env:
@@ -46,9 +61,19 @@ jobs:
           cache-dependency-glob: apps/api/uv.lock
       - run: uv sync --dev
         working-directory: apps/api
+      # tests/integration/ = tests qui tapent la vraie base Postgres du
+      # service ci-dessus (contrairement aux tests unitaires, isoles).
+      # --cov affiche la couverture de code testee, utile pour reperer les
+      # zones jamais exercees par les tests.
       - name: Run integration tests
         run: uv run pytest tests/integration/ --cov=app --cov-report=term-missing
         working-directory: apps/api
+        # Chaque bloc conditionnel ci-dessous n'apparait dans le fichier
+        # genere que si le toggle Copier correspondant est actif : ce sont
+        # des variables d'environnement FICTIVES propres a la CI (jamais de
+        # vrais secrets), presentes uniquement quand le code qui les lit a
+        # ete genere (ex. pas de STRIPE_* si active_payment=false, le client
+        # Stripe n'existe meme pas dans apps/api).
         env:
           POSTGRES_SERVER: localhost
           POSTGRES_PORT: "5432"

@@ -12,6 +12,10 @@
     "isolatedModules": true,
     "jsx": "react-jsx",
     "incremental": true,
+    // Alias d'imports resolus par TypeScript (autocompletion, verification de
+    // types). "@web-payload/*" pointe vers apps/web/payload/ — doit rester
+    // coherent avec l'alias Webpack equivalent dans next.config.ts, qui lui
+    // gere la resolution reelle au build/runtime.
     "paths": {
       "@payload-config": ["./payload.config.ts"],
       "@web-payload/*": ["../web/payload/*"]

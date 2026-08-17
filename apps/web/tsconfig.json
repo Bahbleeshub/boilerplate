@@ -1,3 +1,9 @@
 {
+    // Nuxt genere automatiquement .nuxt/tsconfig.json (via `nuxt prepare`,
+    // lance par le script "postinstall") mais ne cree jamais ce fichier
+    // racine lui-meme - sans lui, tout outil qui cherche un tsconfig.json a
+    // la racine du projet (notamment la CLI Payload, `payload migrate`) ne
+    // le trouve pas et plante. tsconfig.json tolere les commentaires
+    // (contrairement a package.json, en JSON strict), d'ou ce fichier a part.
     "extends": "./.nuxt/tsconfig.json"
 }

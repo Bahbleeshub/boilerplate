@@ -35,6 +35,8 @@ RUN bun install --frozen-lockfile
 COPY apps/admin/ ./
 
 # --- Stage dev : utilise par docker-compose.yml en developpement -----------
+# --webpack force Next.js a utiliser Webpack (pas Turbopack) meme en dev, pour
+# que l'alias @web-payload defini dans next.config.ts (config Webpack) fonctionne
 FROM base AS dev
 EXPOSE 3000
 CMD ["bun", "--bun", "next", "dev", "--webpack", "--port", "3000"]
@@ -43,10 +45,13 @@ CMD ["bun", "--bun", "next", "dev", "--webpack", "--port", "3000"]
 FROM base AS build
 RUN bun --bun run build
 
-# --- Stage production : garde node_modules + build, lance next start -------
+# --- Stage production : image finale, plus legere que "base" — pas de code
+# source ni de devDependencies, seulement ce qui est necessaire pour "next start"
 FROM oven/bun:1 AS production
 WORKDIR /app/apps/admin
 
+# Recopie apps/web/payload/ : le build production charge encore ces fichiers
+# au runtime via l'alias @web-payload (pas seulement au moment du build)
 COPY --from=build /app/apps/web/payload/ /app/apps/web/payload/
 COPY --from=build /app/apps/admin/node_modules ./node_modules
 COPY --from=build /app/apps/admin/.next ./.next

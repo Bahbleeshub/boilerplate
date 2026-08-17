@@ -1,9 +1,24 @@
+# =============================================================================
+# Phase: Docker Build — ceci est un "reusable workflow" GitHub Actions : il ne
+# se declenche jamais tout seul (pas de section `push:`/`pull_request:` ici,
+# seulement `workflow_call:`), il est APPELE par un autre workflow via
+# `uses: ./.github/workflows/_phase-build.yml` (voir ci-deploy.yml).
+# C'est une architecture en etoile : ci-deploy.yml est le "hub" qui orchestre
+# l'ordre des phases (lint -> tests -> build -> deploy) via `needs:`, et
+# chaque fichier _phase-*.yml.jinja est une "branche" reutilisable qui
+# contient la logique d'une seule etape. Avantage : la meme phase pourrait
+# etre appelee depuis plusieurs workflows sans dupliquer son contenu.
+# =============================================================================
+
 name: "Phase: Docker Build"
 
 on:
   workflow_call:
 
 env:
+  # ghcr.io = GitHub Container Registry, integre a ce repo (pas de compte
+  # Docker Hub separe a gerer). Les images poussees ici sont visibles dans
+  # l'onglet "Packages" du repo GitHub.
   REGISTRY: ghcr.io
 
 jobs:
@@ -11,9 +26,16 @@ jobs:
     name: Build ${{ matrix.image }}
     runs-on: ubuntu-latest
     permissions:
+      # packages: write = necessaire pour pousser une image vers ghcr.io.
+      # contents: read = le minimum pour checkout le code (principe du
+      # moindre privilege : ce job n'a pas besoin d'ecrire dans le repo).
       packages: write
       contents: read
     strategy:
+      # `matrix` fait tourner ce job une fois par entree de `include`, en
+      # parallele (un runner independant par image). Chaque entree n'existe
+      # que si l'app correspondante a ete generee par le toggle Copier
+      # associe — inutile de construire une image pour une app absente.
       matrix:
         include:
 <% if active_backend %>
@@ -38,12 +60,18 @@ jobs:
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
+          # GITHUB_TOKEN est un secret ephemere auto-fourni par GitHub Actions
+          # (pas a creer manuellement) : il vit le temps du run et est detruit
+          # apres, avec juste assez de droits pour publier sur ghcr.io.
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Extract metadata
         id: meta
         uses: docker/metadata-action@v5
         with:
           images: ${{ env.REGISTRY }}/${{ github.repository }}-${{ matrix.image }}
+          # Deux tags par build : le SHA du commit (tracabilite exacte de ce
+          # qui tourne en prod) et "latest" uniquement sur la branche par
+          # defaut (evite qu'une image de branche annexe ecrase "latest").
           tags: |
             type=sha,prefix=
             type=raw,value=latest,enable={{is_default_branch}}
@@ -52,9 +80,14 @@ jobs:
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
+          # "production" = le stage cible dans le Dockerfile multi-stage de
+          # chaque app (image finale allegee, sans les outils de dev).
           target: production
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          # Cache de build partage via GitHub Actions ("type=gha"), scope par
+          # image pour eviter qu'un cache "api" pollue le cache "web" : sans
+          # ca, chaque run reconstruirait tout depuis zero (beaucoup plus lent).
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,scope=${{ matrix.image }},mode=max

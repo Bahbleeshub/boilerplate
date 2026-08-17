@@ -5,6 +5,9 @@
 # (Nuxt 4), admin (panel Payload, Next.js), chacun activable independamment.
 # =============================================================================
 
+# Version minimale de l'outil Copier requise pour generer ce template (les
+# `when:` sur les questions plus bas, entre autres, exigent une version
+# recente). `copier copy`/`copier update` refusent de tourner en dessous.
 _min_copier_version: "9.0.0"
 # Delimiteurs Jinja non-standard : evite toute collision avec la syntaxe
 # GitHub Actions `${{ ... }}` (tres presente dans .github/workflows/ genere
@@ -177,6 +180,8 @@ _exclude:
   - ".git"
   - ".DS_Store"
   - ".svn"
+  # Ces deux fichiers documentent/testent le TEMPLATE lui-meme (ce repo), pas
+  # le projet genere - aucune raison qu'ils se retrouvent dans la sortie.
   - ".github/README.md"
   - ".github/workflows/test-template.yml"
   # Apps entieres. Note : une question cachee par `when:` garde sa valeur par
